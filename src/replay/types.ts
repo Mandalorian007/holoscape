@@ -1,0 +1,60 @@
+import type { Atlas } from '../atlas/types.ts';
+import type { Lock } from '../layout/index.ts';
+import type { PlacedIsland, Scene } from '../layout/types.ts';
+
+/** From the step it appears to the step it is gone. No end means it is still there. */
+export type Span = [born: number, gone?: number];
+
+export type ChangeKind = 'born' | 'changed' | 'gone';
+
+/** One item touched by a step, with the lines added and removed in its files. */
+export type ItemChange = [key: string, kind: ChangeKind, added: number, removed: number];
+
+export interface Step {
+  hash: string;
+  /** When it landed, ISO 8601 with the original offset. */
+  date: string;
+  subject: string;
+  changes: ItemChange[];
+  /** How many files it touched that no item covers. */
+  uncovered?: number;
+}
+
+export interface IslandLife {
+  spans: Span[];
+  /** Its size from a step on. It grows back and left as items arrive; the front right corner never moves. */
+  sizes: ({ from: number } & Pick<PlacedIsland, 'x' | 'z' | 'w' | 'd'>)[];
+}
+
+/** What in the code showed a link to be real. */
+export interface Proof {
+  kind: 'import' | 'call' | 'route' | 'table' | 'service';
+  /** The file it was found in, as named at that commit. */
+  file: string;
+}
+
+export interface BridgeLife {
+  spans: Span[];
+  proof?: Proof;
+  /** No evidence was found, so it appears as soon as both ends exist. */
+  inferred?: true;
+}
+
+/** A repo's history, ready to play. Plain JSON. */
+export interface Replay {
+  version: 1;
+  /** Today's atlas, plus the parts that are gone. */
+  atlas: Atlas;
+  /** Holds a place for everything that ever existed. */
+  lock: Lock;
+  /** Everything that ever existed, at its place. Never drawn whole: ask `stateAt` for a frame. */
+  scene: Scene;
+  /** By island id, annexes and outside services included. */
+  islands: Record<string, IslandLife>;
+  /** By item key. */
+  items: Record<string, Span[]>;
+  /** By link key. */
+  bridges: Record<string, BridgeLife>;
+  /** Oldest first. */
+  steps: Step[];
+}

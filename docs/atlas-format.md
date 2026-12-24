@@ -37,6 +37,7 @@ These are working defaults, to be confirmed while building the parser.
 | Identity | `domain.id`. Changing it is a removal plus an addition |
 | A file matches two items | The most specific path wins, and the checker reports ties |
 | Several paths on one item | Separated by spaces |
+| Several items share one file | `convex/schema.ts#players` names one symbol in it. Used by replay so far |
 | Unknown kind | Drawn as a plain block and reported, not dropped |
 | Bridge to a missing item | Reported and not drawn |
 | Comments | Lines starting with `#` |

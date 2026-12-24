@@ -83,7 +83,10 @@ export class Rows {
   readonly last: number;
   private readonly fronts = new Map<number, number>([[0, 0]]);
 
-  constructor(private readonly rows: ReadonlyMap<number, Row>) {
+  private readonly rows: ReadonlyMap<number, Row>;
+
+  constructor(rows: ReadonlyMap<number, Row>) {
+    this.rows = rows;
     this.first = Math.min(...rows.keys());
     this.last = Math.max(...rows.keys());
     for (let r = 1; r <= this.last; r++) this.fronts.set(r, this.front(r - 1) + STREET_Z + this.depth(r));

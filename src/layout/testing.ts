@@ -13,7 +13,11 @@ export const EMPTY: Atlas = { domains: [], outside: [], links: [] };
 
 /** Mulberry32: small, seeded, and the same everywhere. */
 export class Dice {
-  constructor(private seed: number) {}
+  private seed: number;
+
+  constructor(seed: number) {
+    this.seed = seed;
+  }
 
   roll(): number {
     this.seed = (this.seed + 0x6d2b79f5) >>> 0;

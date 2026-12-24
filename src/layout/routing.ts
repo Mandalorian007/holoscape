@@ -53,7 +53,10 @@ export class Streets {
   private readonly links: Link[] = [];
   private readonly search: Search;
 
-  constructor(private readonly state: State) {
+  private readonly state: State;
+
+  constructor(state: State) {
+    this.state = state;
     const rows = (this.rows = new Rows(state.rows));
     const plots = [...state.plots];
     const corners = [...state.routes.values(), ...state.gone.routes.values()].flatMap((r) => r.points);
@@ -362,7 +365,11 @@ class Search {
 class Heap {
   private readonly keys: number[] = [];
 
-  constructor(private readonly states: number) {}
+  private readonly states: number;
+
+  constructor(states: number) {
+    this.states = states;
+  }
 
   get size(): number {
     return this.keys.length;
