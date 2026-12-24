@@ -71,7 +71,7 @@ export function livePictures({ lock, shape }: LiveOptions = {}): (live: Live, no
         const { path, added, removed, at } = file;
         return { item, file: shortName(path), added, removed, more: all.length - 1, opacity: now - at < RECENT ? 1 : 0.6, ...(several && { by: lane.name }) };
       });
-    const largest = Math.max(1, ...Object.values(live.lines));
+    const largest = Math.max(1, live.places?.largest ?? 0, ...Object.values(live.lines));
     return {
       update: {
         atlas: live.atlas,

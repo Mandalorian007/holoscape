@@ -37,6 +37,8 @@ export interface Places {
   /** The `id` before that, and what each part and domain was called then. */
   before?: string;
   renamed?: Record<string, string>;
+  /** Most lines any part ever had, so that heights mean the same as in the replay. */
+  largest?: number;
   /** For a wide screen, and for a tall one. */
   wide: Lock;
   tall: Lock;

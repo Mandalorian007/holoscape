@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070b12" />
-    <title>Replay</title>
+    <title>Holoscape</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
     <header>
       <a id="home" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" /></svg><span></span></a>
-      <div id="when"><time></time><span id="later" class="off"></span></div>
+      <div id="when"><strong id="state" role="status"></strong><time></time><span id="later" class="off"></span></div>
       <div id="subject"></div>
       <p id="caption" class="off" aria-live="polite"></p>
     </header>
@@ -18,6 +18,9 @@
       <div id="picture"></div>
       <div id="free"></div>
       <div id="bar">
+        <div id="layers" class="switch" role="group" aria-label="Layers" hidden>
+          <button type="button" data-layer="history" title="The past, on a timeline">History</button><button type="button" data-layer="live" title="The work going on now">Live</button>
+        </div>
         <button id="key" type="button" aria-controls="legend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v4H4zM10 6h10v2H10zM4 10h4v4H4zM10 11h10v2H10zM4 15h4v4H4zM10 16h10v2H10z" /></svg><span>Legend</span></button>
         <div id="legend" class="legend"></div>
       </div>
@@ -34,6 +37,7 @@
       <div id="track">
         <div id="marks"></div>
         <div id="scrubber" role="slider" tabindex="0" aria-label="Position in the replay"><canvas id="chart"></canvas></div>
+        <button id="now" type="button" aria-label="Go to now" hidden>Now</button>
       </div>
       <button id="save" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9l3.5-3.5 1.4 1.4L12 15.8 6.1 9.9l1.4-1.4L11 12zM5 18h14v2H5z" /></svg></button>
       <div id="speeds" role="group" aria-label="Speed"></div>

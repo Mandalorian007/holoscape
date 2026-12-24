@@ -65,6 +65,33 @@ time {
   color: #ffc46b;
   font-weight: 500;
 }
+/* In the past there is a date, now there is the state of the feed. */
+#state {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+}
+#state::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #7f98ae;
+}
+#state.on::before {
+  background: #6fe39a;
+}
+.now #state {
+  display: flex;
+}
+.now #when > :not(#state),
+body:not(.history) footer {
+  display: none;
+}
 #subject {
   grid-area: 2 / 2;
   min-height: 20px;
@@ -185,6 +212,97 @@ time {
 #details .removed {
   color: #ff9d8a;
 }
+#details .lane {
+  padding: 6px 0 10px;
+  border-top: 1px solid #16273a;
+}
+#details .lane > .title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: calc(100% + 16px);
+  min-height: 36px;
+  margin-inline: -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#details .lane > .title:hover,
+#details button.file:hover {
+  background: #15293d;
+}
+#details .lane > .title[aria-pressed='true'] {
+  background: #23415f;
+}
+#details .lane b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#details button.file {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#details button.file:disabled {
+  color: inherit;
+  cursor: default;
+}
+#details .fresh .name {
+  color: #ffc46b;
+}
+#details .gone .name {
+  text-decoration: line-through;
+}
+#details .ago {
+  flex: none;
+  min-width: 34px;
+  color: #9db6cc;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#details .group {
+  margin: 8px 0 2px;
+  color: #d7e6f5;
+  font-weight: 500;
+}
+#details code {
+  display: block;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #15293d;
+  color: #fff;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+#details .fold {
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8fd0ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#details .unfold {
+  display: none;
+}
 #saving {
   grid-area: saving;
   position: relative;
@@ -225,8 +343,12 @@ footer {
 }
 #track {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
 }
 #marks {
+  grid-area: 1 / 1;
   position: relative;
   height: 30px;
 }
@@ -254,12 +376,45 @@ footer {
   border: 1.5px solid #9db6cc;
 }
 #scrubber {
+  grid-area: 2 / 1;
   height: 62px;
   border-radius: 4px;
   cursor: pointer;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+}
+#now {
+  grid-area: 2 / 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 14px 0 12px;
+  border: 1px solid #2b4763;
+  border-radius: 22px;
+  background: #0d1a2a;
+  color: #d7e6f5;
+  font: 500 14px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+#now[hidden] {
+  display: none;
+}
+#now::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7f98ae;
+}
+#now[aria-pressed='true'] {
+  background: #23415f;
+  color: #fff;
+}
+#now[aria-pressed='true']::before {
+  background: #6fe39a;
 }
 canvas#chart {
   display: block;
@@ -384,6 +539,33 @@ canvas#chart {
     height: 40px;
   }
 }
+/* On a small screen the list of work folds up, to leave the map its room. */
+@media (max-width: 759px) and (min-height: 481px) {
+  .now #details {
+    height: 34dvh;
+  }
+  .now #details.folded {
+    height: auto;
+    padding-bottom: 0;
+  }
+  #details.folded > :not(header) {
+    display: none;
+  }
+  #details .unfold {
+    display: block;
+    height: 44px;
+    margin: -8px -8px -8px 0;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: #8fd0ff;
+    font: inherit;
+    cursor: pointer;
+  }
+  #state {
+    font-size: 22px;
+  }
+}
 @media (max-width: 359px) {
   footer {
     column-gap: 6px;
@@ -399,7 +581,8 @@ canvas#chart {
     padding-top: 6px;
     padding-bottom: 0;
   }
-  time {
+  time,
+  #state {
     font-size: 20px;
     line-height: 24px;
   }

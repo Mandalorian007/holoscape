@@ -1,44 +1,70 @@
 import './page.css';
-import { renamesBetween, stateAt, stepAt, type About, type Replay, type ReplayState } from '../../replay/index.ts';
-import { filmTheme as theme, mount } from '../../view/index.ts';
-import { Chart } from './chart.ts';
-import { Details } from './details.ts';
-import { notesAt, notesDuring } from './edits.ts';
-import { dayOf, filmOf, frameAt, pictureOf, type Mark } from '../../replay/film.ts';
+import { renamesBetween, stateAt, type About, type Replay, type ReplayState } from '../../replay/index.ts';
+import { boxesOf, dayOf, filmOf, frameAt, pictureOf, type Film } from '../../replay/film.ts';
+import { livePictures, type Live } from '../../live/index.ts';
+import { STALE } from '../../live/picture.ts';
+import type { Atlas } from '../../atlas/types.ts';
+import { mount } from '../../view/index.ts';
 import { mapBar } from '../map/bar.ts';
+import { layerButtons, layersIn, layersKept, type Layers } from '../map/layers.ts';
 import { drawLegend } from '../map/legend.ts';
+import { Details, pastOf } from './details.ts';
+import { notesAt, notesDuring } from './edits.ts';
 import { offerVideo } from './save.ts';
-import { BUILD, NOTES, READ } from './timing.ts';
+import { Timeline } from './timeline.ts';
+import { BUILD, READ } from './timing.ts';
+import { ago, Work } from './work.ts';
 
-const SPEEDS = [0.5, 1, 2, 4];
 /** Below this width there is room for the names of fewer edited files. */
 const NARROW = 760;
-const THUMB = 44;
-const ICONS = {
-  play: 'M7 4v16l13-8z',
-  pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
-  again: 'M12 5V1L6 6l6 5V7a5.5 5.5 0 1 1-5.5 5.5h-2A7.5 7.5 0 1 0 12 5z',
-};
+/** Pixels kept free above the map for the names of edited files. */
+const NOTES = 44;
 
 const find = <T extends Element>(selector: string) => document.querySelector(selector) as T;
+const query = new URLSearchParams(location.search);
+const repo = query.get('repo');
+const portrait = matchMedia('(orientation: portrait)');
 
-function start(replay: Replay, tall: boolean): void {
-  const film = filmOf(replay);
-  const { starts, seconds } = film.pace;
-  const { steps } = replay;
+/** Each replay is laid out twice: for a screen that is wide, and for one that is taller than wide. */
+async function load(shape: 'wide' | 'tall'): Promise<Film> {
+  const response = await fetch(repo ? `replays/${encodeURIComponent(repo)}/${shape}.json` : 'replay.json');
+  if (!response.ok) throw new Error(`${response.status}`);
+  const replay = (await response.json()) as Replay;
+  if (replay.version !== 1 || !replay.steps.length) throw new Error('nothing to play');
+  return filmOf(replay);
+}
+const loadForScreen = () => load(portrait.matches ? 'tall' : 'wide');
+
+/** What the library knows of this repo. A replay also plays without a library around it. */
+async function entryOf(name: string): Promise<Partial<About> & { live?: true }> {
+  try {
+    const response = await fetch('replays.json');
+    const all = response.ok ? ((await response.json()) as (About & { name: string; live?: true })[]) : [];
+    return all.find((a) => a.name === name) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function start(first: Film | undefined, title: string, canLive: boolean, wanted: Layers): void {
+  let layers = wanted;
   const picture = find<HTMLElement>('#picture');
-  const view = mount(picture, { onSelect: pick });
-  const chart = new Chart(find('#chart'), film);
+  const panel = find<HTMLElement>('#details');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const view = mount(picture, { onSelect: pick });
+  const timeline = new Timeline({
+    onShow: show,
+    onPlay() {
+      // At rest the words belong to the step on show, also when they were still waiting for their turn.
+      if (!timeline.playing && shown.layer === 'history' && !isNow()) tell(shown.step, true);
+      note();
+    },
+  });
 
-  let time = 0;
-  let playing = false;
-  let speed = 1;
-  /** The step and ending on show. The view only hears of it when one of these changes. */
-  let shown = { step: -2, over: false, picked: null as string | null };
+  /** What is on the map. The view only hears of it when one of these changes. */
+  let shown = { layer: '' as '' | 'history' | 'live', step: -2, over: false };
   let picked: string | null = null;
   let state: ReplayState | null = null;
-  const details = new Details(find('#details'), replay, () => view.select(null));
 
   /** Lights what was picked. The camera keeps showing everything, in the room the details leave. */
   function pick(key: string | null): void {
@@ -46,31 +72,222 @@ function start(replay: Replay, tall: boolean): void {
     show(false);
   }
 
-  // ---- The picture
+  /** The timeline ends in the present. Without one, it is always now. */
+  const isNow = () => layers.live && (!layers.history || !timeline.film || timeline.over);
+
   function show(jump: boolean): void {
-    const { step } = stepAt(film.pace, time);
+    const now = isNow();
+    document.body.classList.toggle('now', now);
+    find('#now').setAttribute('aria-pressed', String(now));
+    if (now && live) showLive(jump);
+    else if (timeline.film && layers.history) showHistory(timeline.film, jump);
+    if (now) tellNow();
+    timeline.draw();
+  }
+
+  // ---- History
+  const details = new Details(panel, () => view.select(null));
+
+  function showHistory(film: Film, jump: boolean): void {
+    const { step } = timeline;
+    const over = timeline.over;
     const was = shown;
-    const renamed = jump ? undefined : renamesBetween(replay, was.step, step);
-    if (picked && renamed) picked = Object.keys(renamed).find((now) => renamed[now] === picked) ?? null;
-    const over = time >= seconds;
+    if (was.layer !== 'history') details.forget();
+    const steps = jump || was.layer !== 'history' ? step : was.step;
+    const renamed = renamesBetween(film.replay, steps, step);
+    if (picked && renamed) picked = nowCalled(renamed, picked);
     // Set first: the view may answer by dropping its selection, which ends up here again.
-    shown = { step, over, picked };
-    if (step !== was.step || over !== was.over) {
-      if (state?.step !== step) state = stateAt(replay, step);
-      view.update({ ...pictureOf(film, state, over, jump ? step : was.step), frame: frameAt(film, step), jump, speed: BUILD * speed });
+    shown = { layer: 'history', step, over };
+    if (step !== was.step || over !== was.over || was.layer !== 'history') {
+      if (state?.step !== step) state = stateAt(film.replay, step);
+      view.update({ ...pictureOf(film, state, over, steps), frame: frameAt(film, step), jump, speed: BUILD * timeline.speed });
     }
     // Playback can pass several steps in one frame. None of their announcements is lost.
-    if (jump || step !== was.step) announce(jump ? step : was.step + 1, step, jump);
+    if (jump || step !== was.step) announce(film, jump ? step : was.step + 1, step, jump);
     note();
-    details.draw(picked, state);
-    tell(step, jump);
-    chart.draw(time);
+    details.draw(film.replay, picked, state);
+    if (!isNow()) tell(step, jump);
+  }
+
+  // ---- Live
+  let live: Live | undefined;
+  /** How far the clock of the machine with the repo is ahead of this one. */
+  let ahead = 0;
+  let only: string | undefined;
+  let connected = false;
+  let trouble = '';
+  let drawn = '';
+  let pictures = livePictures({ shape: innerWidth / innerHeight });
+  let order: string | undefined;
+  const work = new Work(
+    panel,
+    view.select,
+    (lane) => {
+      only = lane;
+      show(false);
+    },
+    layers.history,
+  );
+
+  function showLive(jump: boolean): void {
+    if (!live) return;
+    if (only !== undefined && !live.lanes.some((l) => l.id === only)) only = undefined;
+    const narrow = picture.clientWidth < NARROW;
+    const now = Date.now() + ahead;
+    const { update, notes } = pictures(live, now, only, narrow ? 2 : 5);
+    const { renamed, ...rest } = update;
+    const was = shown.layer;
+    if (was !== 'live') work.forget();
+    shown = { layer: 'live', step: -2, over: true };
+    // New names only mean something to a map that still has the old ones.
+    const follows = was === 'live' && renamed;
+    if (follows && picked) picked = nowCalled(renamed, picked);
+    if (order !== undefined && live.places && live.places.id !== order && was === 'live') flash(caption, 'Map put in order', READ.caption, true);
+    order = live.places?.id;
+    const signature = JSON.stringify([[...update.activity!], live.atlas, live.lines, live.planned, order]);
+    if (signature !== drawn || was !== 'live') {
+      drawn = signature;
+      view.update({ ...rest, ...(follows && { renamed }), frame: boxesOf(update.scene), jump: jump || !was });
+    }
+    // On a phone the names of the parts need the room.
+    view.note(narrow ? notes.map(({ by: _, ...note }) => note) : notes);
+    work.draw({ live, now, picked, only, past });
+    explain();
+  }
+
+  let pastShown: { film: Film; items: string; nodes: HTMLElement[] } | undefined;
+  /** What was done before to the parts that were picked, when history is on too. */
+  function past(items: ReadonlySet<string>): HTMLElement[] {
+    const { film } = timeline;
+    if (!film || !layers.history) return [];
+    const names = [...items].join();
+    if (pastShown?.film !== film || pastShown.items !== names) pastShown = { film, items: names, nodes: pastOf(film.replay, items) };
+    return pastShown.nodes;
+  }
+
+  function tellNow(): void {
+    const status = find<HTMLElement>('#state');
+    const say = trouble ? 'Trouble' : connected ? 'Live' : live ? 'Reconnecting' : 'Connecting';
+    if (status.textContent !== say) status.textContent = say;
+    status.classList.toggle('on', connected && !trouble);
+    let words = trouble;
+    if (!words && live) {
+      const now = Date.now() + ahead;
+      const latest = live.lanes.flatMap((lane) => lane.files.map((file) => ({ lane, file }))).sort((a, b) => b.file.at - a.file.at)[0];
+      const quiet = latest && now - latest.file.at > STALE ? 'Quiet. ' : '';
+      words = latest ? `${quiet}${latest.file.path} changed ${ago(now - latest.file.at)} ago on ${latest.lane.name}` : 'No open work: everything is committed on the main branch.';
+    }
+    if (subject.textContent !== words) subject.textContent = words;
+    if (timeline.film) scrubber.setAttribute('aria-valuenow', String(timeline.film.replay.steps.length - 1));
+    scrubber.setAttribute('aria-valuetext', 'Now');
+  }
+
+  let feed: EventSource | undefined;
+  function connect(): void {
+    if (feed || !repo) return;
+    feed = new EventSource(`live/${encodeURIComponent(repo)}`);
+    const hear = <T>(event: string, then: (what: T) => void) => feed!.addEventListener(event, ({ data }) => then(JSON.parse(data as string) as T));
+    hear<Partial<About>>('hello', ({ steps }) => {
+      connected = true;
+      // The replay went on while nobody listened.
+      if (timeline.film && steps && steps !== timeline.film.replay.steps.length) void refresh();
+      show(false);
+    });
+    hear<Live>('live', (next) => {
+      live = next;
+      ahead = live.now - Date.now();
+      trouble = '';
+      show(false);
+    });
+    hear<string>('trouble', (words) => {
+      trouble = words;
+      show(false);
+    });
+    hear('history', () => void refresh());
+    feed.onerror = () => {
+      connected = false;
+      if (feed?.readyState === EventSource.CLOSED) trouble = 'This repo cannot be watched. Is it still where it was when you added it?';
+      show(false);
+    };
+  }
+  function disconnect(): void {
+    feed?.close();
+    feed = undefined;
+    live = undefined;
+    connected = false;
+    trouble = '';
+  }
+  // Work cools down and ages on its own.
+  setInterval(() => isNow() && show(false), 1000);
+
+  // ---- Both
+  let asked = 0;
+  /** Fetches the replay, for the first time or because there is a newer one. What is on show stays on show. */
+  async function refresh(): Promise<void> {
+    if (!layers.history) {
+      // Fetched again when history comes back on.
+      timeline.film = undefined;
+      return;
+    }
+    const mine = ++asked;
+    try {
+      const film = await loadForScreen();
+      if (mine === asked) take(film);
+    } catch (error) {
+      console.error(error);
+      if (mine === asked && !timeline.film && !isNow()) flash(caption, 'The history could not be loaded.', READ.caption, true);
+    }
+  }
+
+  function take(film: Film): void {
+    const fresh = !timeline.film;
+    timeline.load(film);
+    if (fresh) timeline.time = layers.live || calm.matches ? film.pace.seconds : 0;
+    state = null;
+    if (shown.layer === 'history') shown = { layer: 'history', step: -2, over: false };
+    show(true);
+    explain();
+    if (fresh) timeline.play(!layers.live && !calm.matches);
+  }
+
+  function setLayers(next: Layers): void {
+    const wasNow = isNow();
+    layers = next;
+    document.body.classList.toggle('history', layers.history);
+    timeline.active = layers.history;
+    timeline.leadsToNow = layers.live;
+    find<HTMLElement>('#now').hidden = !layers.live;
+    timeline.play(timeline.playing && layers.history);
+    // When it comes back, history is there up to now, not at some moment of long ago.
+    if (!layers.history && timeline.film) timeline.time = timeline.film.pace.seconds;
+    if (layers.live) connect();
+    else disconnect();
+    // Whoever switches Live on wants to see it.
+    if (layers.live && !wasNow && timeline.film) timeline.end();
+    if (layers.history && !timeline.film) void refresh();
+    show(false);
+    explain();
+  }
+
+  let explained = '';
+  /** The legend covers every kind on show at any time, so that it keeps its size while the film runs. */
+  function explain(): void {
+    const { replay } = (layers.history && timeline.film) || {};
+    // A growing map uses kinds that may be gone by the end.
+    const maps: Atlas[] = [...(replay ? (replay.frames?.map((f) => f.atlas) ?? [replay.atlas]) : []), ...(live ? [live.atlas] : [])];
+    const atlas: Atlas = { domains: maps.flatMap((m) => m.domains), outside: maps.flatMap((m) => m.outside), links: maps.flatMap((m) => m.links) };
+    const extra = live?.planned.length ? ['Only an outline: planned, no code yet.'] : [];
+    const kinds = JSON.stringify([[...new Set([...atlas.domains.flatMap((d) => d.items), ...atlas.outside].map((i) => i.kind))].sort(), atlas.links.some((l) => l.type === 'event'), extra]);
+    if (kinds === explained) return;
+    explained = kinds;
+    drawLegend(find('#legend'), { atlas }, extra);
   }
 
   function note(): void {
+    const { film, time, speed, playing } = timeline;
+    if (!film || shown.layer !== 'history') return;
     const most = picture.clientWidth < NARROW ? 2 : 5;
-    const { step, over } = shown;
-    view.note(playing ? notesDuring(replay, film.pace, time, speed, most) : over ? [] : notesAt(replay, step, most));
+    view.note(playing ? notesDuring(film.replay, film.pace, time, speed, most) : shown.over ? [] : notesAt(film.replay, shown.step, most));
   }
 
   // ---- The words
@@ -79,7 +296,6 @@ function start(replay: Replay, tall: boolean): void {
   const caption = find<HTMLElement>('#caption');
   const later = find<HTMLElement>('#later');
   const scrubber = find<HTMLElement>('#scrubber');
-  const captions = new Map(film.marks.map((m) => [m.step, m.caption]));
   let subjectUntil = 0;
   const hiding = new Map<HTMLElement, number>();
 
@@ -93,21 +309,22 @@ function start(replay: Replay, tall: boolean): void {
   }
 
   /** Shows the last caption and the last long pause between two steps. A jump also clears what was up. */
-  function announce(from: number, to: number, jump: boolean): void {
-    const last = (of: Map<number, string>) => {
-      for (let i = to; i >= from; i--) if (of.has(i)) return of.get(i);
+  function announce(film: Film, from: number, to: number, jump: boolean): void {
+    const last = (at: (step: number) => string | undefined) => {
+      for (let i = to; i >= Math.max(0, from); i--) if (at(i)) return at(i);
       return undefined;
     };
-    flash(caption, last(captions), READ.caption, jump);
-    flash(later, last(film.gaps), READ.later, jump);
+    flash(caption, last((i) => film.marks.find((m) => m.step === i)?.caption), READ.caption, jump);
+    flash(later, last((i) => film.gaps.get(i)), READ.later, jump);
   }
 
   function tell(step: number, jump: boolean): void {
-    const { date: iso, subject: words } = steps[Math.max(0, step)]!;
+    if (!timeline.film) return;
+    const { date: iso, subject: words } = timeline.film.replay.steps[Math.max(0, step)]!;
     const day = dayOf(iso);
     if (date.textContent !== day) date.textContent = day;
     const now = performance.now();
-    if (subject.textContent !== words && (jump || !playing || now >= subjectUntil)) {
+    if (subject.textContent !== words && (jump || !timeline.playing || now >= subjectUntil)) {
       subject.textContent = words;
       subjectUntil = now + READ.subject * 1000;
     }
@@ -115,183 +332,42 @@ function start(replay: Replay, tall: boolean): void {
     scrubber.setAttribute('aria-valuetext', `${day}: ${words}`);
   }
 
-  // ---- The clock
-  let request = 0;
-  let last = 0;
-
-  function tick(now: number): void {
-    if (last) time = Math.min(seconds, time + ((now - last) / 1000) * speed);
-    last = now;
-    show(false);
-    if (time >= seconds) play(false);
-    else request = requestAnimationFrame(tick);
-  }
-
-  function play(on: boolean): void {
-    if (on && time >= seconds) go(0);
-    playing = on;
-    cancelAnimationFrame(request);
-    last = 0;
-    if (on) request = requestAnimationFrame(tick);
-    const [icon, label] = on ? [ICONS.pause, 'Pause'] : time >= seconds ? [ICONS.again, 'Play again'] : [ICONS.play, 'Play'];
-    find('#play path').setAttribute('d', icon);
-    find('#play').setAttribute('aria-label', label);
-    // At rest the words belong to the step on show, also when they were still waiting for their turn.
-    if (!on) tell(shown.step, true);
-    note();
-  }
-
-  function go(to: number): void {
-    time = Math.min(seconds, Math.max(0, to));
-    show(true);
-    play(playing && time < seconds);
-  }
-
-  // Time spent in another tab is not time spent watching.
-  document.addEventListener('visibilitychange', () => (last = 0));
-
   // ---- The controls
-  find<HTMLElement>('#play').onclick = () => play(!playing);
-
-  const speeds = SPEEDS.map((value) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = value === 0.5 ? '½×' : `${value}×`;
-    button.onclick = () => {
-      speed = value;
-      for (const other of speeds) other.setAttribute('aria-pressed', String(other === button));
-    };
-    button.setAttribute('aria-pressed', String(value === speed));
-    return button;
-  });
-  find('#speeds').append(...speeds);
-
-  scrubber.setAttribute('aria-valuemin', '0');
-  scrubber.setAttribute('aria-valuemax', String(steps.length - 1));
-  let resume: boolean | null = null;
-  const seek = (e: PointerEvent) => {
-    const { left, width } = scrubber.getBoundingClientRect();
-    go(((e.clientX - left) / width) * seconds);
-  };
-  scrubber.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    resume ??= playing;
-    play(false);
-    scrubber.setPointerCapture(e.pointerId);
-    seek(e);
-  });
-  scrubber.addEventListener('pointermove', (e) => {
-    if (resume !== null) seek(e);
-  });
-  scrubber.addEventListener('lostpointercapture', () => {
-    if (resume && time < seconds) play(true);
-    resume = null;
-  });
-
-  /** While playing, stops just short of the step, so its domain is seen being built. */
-  const visit = ({ step }: Mark) => go(starts[step]! - (playing ? 0.001 : 0));
-  const marks = film.marks.map((mark) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.title = mark.caption;
-    button.setAttribute('aria-label', mark.caption);
-    if (!mark.colors.length) button.append(Object.assign(document.createElement('i'), { className: 'tidy' }));
-    button.append(
-      ...mark.colors.map((slot) => {
-        const dot = document.createElement('i');
-        dot.style.background = theme.domains[slot]!;
-        return dot;
-      }),
-    );
-    button.onclick = () => visit(mark);
-    return button;
-  });
-  find('#marks').append(...marks);
-
-  /** Each mark can be hit within a thumb's width, or halfway to its neighbor. */
-  function placeMarks(width: number): void {
-    const at = film.marks.map(({ step }) => (starts[step]! / seconds) * width);
-    marks.forEach((button, i) => {
-      const dots = Math.max(1, film.marks[i]!.colors.length) * 10;
-      const x = Math.max(dots / 2, Math.min(width - dots / 2, at[i]!));
-      const room = Math.min(THUMB / 2, ...[at[i - 1], at[i + 1]].flatMap((o) => (o === undefined ? [] : [Math.abs(o - x) / 2])));
-      const half = Math.max(room, 5);
-      button.style.left = `${x - half}px`;
-      button.style.width = `${half * 2}px`;
-    });
-  }
-
-  addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === ' ') {
-      if (find('button:focus-visible')) return;
-      e.preventDefault();
-      if (!e.repeat) play(!playing);
-      return;
-    }
-    const { step } = shown;
-    const to = { ArrowLeft: step - 1, ArrowRight: step + 1, Home: 0, End: steps.length }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    play(false);
-    go(to >= steps.length ? seconds : starts[Math.max(0, to)]!);
-    play(false);
-  });
-
-  // A growing map uses kinds that may be gone by the end.
-  drawLegend(find('#legend'), {
-    atlas: replay.frames
-      ? { domains: replay.frames.flatMap((f) => f.atlas.domains), outside: replay.frames.flatMap((f) => f.atlas.outside), links: replay.frames.flatMap((f) => f.atlas.links) }
-      : replay.atlas,
-  });
   mapBar(view, NOTES);
-
+  find<HTMLElement>('#layers').hidden = !canLive;
+  layerButtons(find('#layers'), layers, setLayers);
+  find<HTMLElement>('#now').onclick = () => timeline.end();
   // A video is always wide, whatever screen it is made on.
-  offerVideo(async () => (tall ? filmOf(await load('wide')) : film), {
+  offerVideo(async () => (portrait.matches && repo) || !timeline.film ? load('wide') : timeline.film, {
     button: find('#save'),
     panel: find('#saving'),
     legend: find('#legend'),
     title,
-    speed: () => speed,
-    onStart: () => play(false),
+    speed: () => timeline.speed,
+    onStart: () => timeline.play(false),
+  });
+  portrait.addEventListener('change', () => {
+    if (!repo) return;
+    pictures = livePictures({ shape: innerWidth / innerHeight });
+    if (isNow() && live) shown = { layer: '', step: -2, over: false };
+    void refresh();
+    show(true);
   });
 
-  new ResizeObserver(() => {
-    chart.resize();
-    chart.draw(time);
-    placeMarks(scrubber.clientWidth);
-  }).observe(scrubber);
-
-  // With reduced motion nothing starts by itself: the finished map waits, and Play starts from the beginning.
-  go(calm.matches ? seconds : 0);
-  play(!calm.matches);
+  if (first) take(first);
+  setLayers(layers);
 }
 
-const repo = new URLSearchParams(location.search).get('repo');
-let title = repo ?? '';
-
-/** Each replay is laid out twice: for a screen that is wide, and for one that is taller than wide. */
-async function load(shape: 'wide' | 'tall'): Promise<Replay> {
-  const response = await fetch(repo ? `replays/${encodeURIComponent(repo)}/${shape}.json` : 'replay.json');
-  if (!response.ok) throw new Error(`${response.status}`);
-  const replay = (await response.json()) as Replay;
-  if (replay.version !== 1 || !replay.steps.length) throw new Error('nothing to play');
-  return replay;
-}
-
-async function nameOf(name: string): Promise<string> {
-  const response = await fetch('replays.json');
-  const all = response.ok ? ((await response.json()) as (About & { name: string })[]) : [];
-  return all.find((a) => a.name === name)?.title ?? name;
-}
+/** What a part or domain is called now that the map was put in order. */
+const nowCalled = (renamed: Readonly<Record<string, string>>, before: string): string | null => Object.keys(renamed).find((now) => renamed[now] === before) ?? null;
 
 try {
-  const tall = innerHeight > innerWidth;
-  const [replay, name] = await Promise.all([load(tall ? 'tall' : 'wide'), repo ? nameOf(repo).catch(() => repo) : '']);
-  title = name;
-  if (title) document.title = `${title} · Holoscape`;
+  const { title = repo ?? '', live = false } = repo ? await entryOf(repo) : {};
+  document.title = title ? `${title} · Holoscape` : 'Holoscape';
   find('#home span').textContent = title || 'Holoscape';
-  start(replay, tall);
+  const chosen = query.has('layers') ? layersIn(query.get('layers')) : layersKept();
+  const layers = live ? chosen : { history: true, live: false };
+  start(layers.history ? await loadForScreen() : undefined, title, live, layers);
 } catch (error) {
   console.error(error);
   const trouble = document.createElement('p');

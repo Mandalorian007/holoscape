@@ -1,3 +1,5 @@
+@import './switch.css';
+
 /* The map lies under everything, but is always fitted into #free: the rest has room of its own. */
 main {
   display: grid;
@@ -109,6 +111,9 @@ main {
     flex-wrap: wrap;
     padding: 0 16px;
   }
+  main:has(#details:not([hidden])) #bar {
+    padding-bottom: 6px;
+  }
   #bar > button {
     height: 44px;
     padding: 0 16px 0 12px;
@@ -152,6 +157,28 @@ main {
     border-radius: 10px;
     font-size: 11px;
     line-height: 12px;
+  }
+  .switch {
+    flex-direction: column;
+  }
+  .switch button {
+    width: 64px;
+    height: 44px;
+    padding: 0;
+    font-size: 12px;
+  }
+  .switch button::before {
+    width: 7px;
+    height: 7px;
+    margin-right: 4px;
+  }
+  .switch button:first-child {
+    border-radius: 10px 10px 0 0;
+  }
+  .switch button:last-child {
+    border-top: 0;
+    border-left: 1px solid #2b4763;
+    border-radius: 0 0 10px 10px;
   }
   #bar .legend {
     grid-area: 1 / 2 / 4 / 3;

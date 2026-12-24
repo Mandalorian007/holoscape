@@ -85,8 +85,8 @@ export const options: AddOptions = { home: '.' };
 
   // Live: an edit that nobody committed shows up by itself.
   const page = await browser.newPage();
-  await page.goto(`${url}live.html?repo=my-shop`);
-  await page.locator('.lane').waitFor({ timeout: 30_000 });
+  await page.goto(`${url}player.html?repo=my-shop`);
+  await page.getByText('No open work').first().waitFor({ timeout: 30_000 });
   put('my-shop/app/new.ts', 'export {};\n');
   await page.getByRole('button', { name: 'app/new.ts' }).waitFor({ timeout: 15_000 });
   // And once it is committed, the replay follows, in a thread of its own.

@@ -4,6 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { Live, Places } from '../live/types.ts';
+import { filmOf } from '../replay/film.ts';
 import type { About, Replay } from '../replay/types.ts';
 import { defaultHome, type AddOptions } from './library.ts';
 import { watchRepo, type WatchedMap, type Watcher } from './watch.ts';
@@ -134,5 +135,5 @@ function placesOf(wide: Replay, tall: Replay): Places {
   // What is gone needs no place.
   const lock = ({ lock }: Replay) => ({ ...lock, gone: { plots: {}, items: {}, routes: {} } });
   const n = orders.length;
-  return { id: id(n), ...(n && { before: id(n - 1), renamed: wide.steps.findLast((s) => s.tidy)!.tidy!.renamed }), wide: lock(wide), tall: lock(tall) };
+  return { id: id(n), ...(n && { before: id(n - 1), renamed: wide.steps.findLast((s) => s.tidy)!.tidy!.renamed }), largest: filmOf(wide).largest, wide: lock(wide), tall: lock(tall) };
 }

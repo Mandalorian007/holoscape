@@ -1,0 +1,58 @@
+.switch {
+  flex: none;
+  display: flex;
+}
+.switch[hidden] {
+  display: none;
+}
+.switch button {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #2b4763;
+  background: #0d1a2a;
+  color: #9db6cc;
+  font: 500 13px/16px inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+/* On or off shows without comparing the two. */
+.switch button::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.switch [aria-pressed='true']::before {
+  border-color: #8fd0ff;
+  background: #8fd0ff;
+}
+.switch button:first-child {
+  border-radius: 18px 0 0 18px;
+}
+.switch button:last-child {
+  border-left: 0;
+  border-radius: 0 18px 18px 0;
+}
+.switch button:hover {
+  background: #15293d;
+}
+.switch [aria-pressed='true'],
+.switch [aria-pressed='true']:hover {
+  background: #23415f;
+  color: #fff;
+}
+@media (max-width: 759px) {
+  .switch button {
+    height: 44px;
+  }
+  .switch button:first-child {
+    border-radius: 22px 0 0 22px;
+  }
+  .switch button:last-child {
+    border-radius: 0 22px 22px 0;
+  }
+}

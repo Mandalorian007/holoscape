@@ -8,7 +8,15 @@
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <h1>Holoscape</h1>
+    <header>
+      <h1>Holoscape</h1>
+      <div id="layers" hidden>
+        <span id="open-with">Open with</span>
+        <div class="switch" role="group" aria-labelledby="open-with">
+          <button type="button" data-layer="history" title="The past, on a timeline">History</button><button type="button" data-layer="live" title="The work going on now">Live</button>
+        </div>
+      </div>
+    </header>
     <ul id="library"></ul>
     <p id="trouble" role="status" hidden></p>
     <script type="module" src="/src/site/library/main.ts"></script>

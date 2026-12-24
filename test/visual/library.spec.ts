@@ -41,3 +41,19 @@ test('a phone gets the tall map', async ({ page, baseURL }) => {
   await expect(page.locator('#play[aria-label]')).toBeVisible();
   expect(tall).toEqual(['/replays/my%20shop/tall.json']);
 });
+
+test('the library chooses the layers that every map opens with', async ({ page, baseURL }) => {
+  await open(page, baseURL, '/');
+  await expect(page.locator('.poster canvas')).toHaveCount(2);
+  // Without a repo on this machine there is nothing to choose.
+  await expect(page.locator('#layers')).toBeHidden();
+  await page.route('**/replays.json', (route) => route.fulfill({ json: [{ ...entry('my shop', 'My Shop', '2026-03-01T10:00:00Z'), live: true }] }));
+  await page.reload();
+  const badge = page.locator('#library .live');
+  await expect(badge).toBeVisible();
+  await page.getByRole('button', { name: 'Live' }).click();
+  await expect(badge).toBeHidden();
+  await page.getByRole('link', { name: 'My Shop' }).click();
+  await expect(page.getByRole('button', { name: 'Live', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('time')).toHaveText(/2026/);
+});

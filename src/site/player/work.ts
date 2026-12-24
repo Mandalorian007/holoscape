@@ -2,16 +2,10 @@ import { displayName } from '../../atlas/names.ts';
 import type { Lane, Live, LiveFile } from '../../live/index.ts';
 import { RECENT, STALE } from '../../live/picture.ts';
 import { KINDS } from '../map/legend.ts';
+import { make } from './details.ts';
 
 /** Files listed at once in a worktree. */
 const MOST = 30;
-
-const make = (tag: string, className: string, text = ''): HTMLElement => {
-  const element = document.createElement(tag);
-  element.className = className;
-  element.textContent = text;
-  return element;
-};
 
 /** `4s`, `12m`, `3h`, `5d`. */
 export function ago(ms: number): string {
@@ -28,6 +22,8 @@ export interface Showing {
   picked: string | null;
   /** The only worktree on show. */
   only: string | undefined;
+  /** What was done to these parts before, when history is on show too. */
+  past: (items: ReadonlySet<string>) => HTMLElement[];
 }
 
 /** The list beside the map: who works where, or all the work in the part that was picked. */
@@ -37,11 +33,25 @@ export class Work {
   private readonly unfolded = new Set<string>();
   private last: Showing | undefined;
 
-  constructor(private readonly element: HTMLElement, private readonly pick: (key: string | null) => void, private readonly choose: (lane: string | undefined) => void) {}
+  /** `folded` leaves only the heading of the list where the screen is small. What was picked is always shown. */
+  constructor(
+    private readonly element: HTMLElement,
+    private readonly pick: (key: string | null) => void,
+    private readonly choose: (lane: string | undefined) => void,
+    public folded: boolean,
+  ) {}
+
+  /** Draws all of it the next time. */
+  forget(): void {
+    this.shown = '';
+  }
 
   draw(showing: Showing): void {
-    const { live, now, picked, only } = (this.last = showing);
-    const nodes = picked === null ? this.lanes(live, now, only) : this.part(live, now, picked);
+    const { live, now, picked, only, past } = (this.last = showing);
+    const nodes = picked === null ? this.lanes(live, now, only) : this.part(live, now, picked, past);
+    // With nothing open the line at the top says so, and the map gets the room.
+    this.element.hidden = picked === null && live.lanes.every((lane) => !lane.files.length);
+    this.element.classList.toggle('folded', this.folded && picked === null);
     // Buttons that are replaced under a finger lose the click.
     const words = nodes.map((n) => n.outerHTML).join('');
     if (words === this.shown) return;
@@ -57,7 +67,14 @@ export class Work {
     const latest = (lane: Lane) => lane.files[0]?.at ?? lane.head.at;
     const lanes = live.lanes.toSorted((a, b) => Number(!a.files.length) - Number(!b.files.length) || latest(b) - latest(a));
     const head = make('header', '');
-    head.append(make('h2', '', lanes.length === 1 ? 'Work' : `${lanes.length} worktrees`));
+    const fold = make('button', 'unfold', this.folded ? 'Show' : 'Hide') as HTMLButtonElement;
+    fold.type = 'button';
+    fold.setAttribute('aria-expanded', String(!this.folded));
+    fold.onclick = () => {
+      this.folded = !this.folded;
+      this.draw(this.last!);
+    };
+    head.append(make('h2', '', lanes.length === 1 ? 'Open work' : `${lanes.length} worktrees`), fold);
     return [head, ...lanes.map((lane) => this.lane(lane, now, only, lanes.length > 1))];
   }
 
@@ -113,9 +130,9 @@ export class Work {
     return row;
   }
 
-  private part(live: Live, now: number, key: string): HTMLElement[] {
+  private part(live: Live, now: number, key: string, past: Showing['past']): HTMLElement[] {
     const { atlas } = live;
-    const id = key.split(':')[0]!;
+    const id = key.split('#')[0]!;
     const domain = atlas.domains.find((d) => d.id === key || d.id === id);
     const item = [...atlas.domains.flatMap((d) => d.items), ...atlas.outside].find((i) => i.key === key);
     const keys = new Set(item ? [key] : (domain?.items.map((i) => i.key) ?? []));
@@ -147,6 +164,6 @@ export class Work {
       nodes.push(box);
     }
     if (!any) nodes.push(make('p', '', item?.kind === 'outside' ? 'An outside service. It has no files here.' : 'No open work here.'));
-    return nodes;
+    return [...nodes, ...past(keys)];
   }
 }

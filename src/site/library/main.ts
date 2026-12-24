@@ -2,6 +2,7 @@ import './page.css';
 import { stateAt, type About, type Replay } from '../../replay/index.ts';
 import { dayOf, filmOf, pictureOf } from '../../replay/film.ts';
 import { mount } from '../../view/index.ts';
+import { layerButtons, layersKept } from '../map/layers.ts';
 
 type Entry = About & { name: string; version: number; live?: true };
 
@@ -55,15 +56,18 @@ try {
     link.append(poster, words);
     const item = document.createElement('li');
     item.append(link);
-    if (entry.live) {
-      const live = make('a', 'live', 'Live') as HTMLAnchorElement;
-      live.href = `live.html?repo=${encodeURIComponent(entry.name)}`;
-      live.setAttribute('aria-label', `${entry.title}, live`);
-      item.append(live);
-    }
+    if (entry.live) link.append(make('span', 'live', 'Live'));
     document.querySelector('#library')!.append(item);
     return { poster, entry };
   });
+  // Every map opens with these layers. A repo that is not on this machine has only its history.
+  if (entries.some((entry) => entry.live)) {
+    const choice = document.querySelector<HTMLElement>('#layers')!;
+    const mark = ({ live }: { live: boolean }) => document.body.classList.toggle('live', live);
+    layerButtons(choice, layersKept(), mark);
+    mark(layersKept());
+    choice.hidden = false;
+  }
   if (!entries.length) tell('No replays yet. Add a repo with: holoscape add <repo>');
   // One after another: each needs the graphics card to itself for a moment.
   for (const { poster, entry } of posters) await draw(poster, entry).catch(console.error);
