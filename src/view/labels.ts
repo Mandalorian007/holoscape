@@ -6,18 +6,35 @@ import { displayName } from './names.ts';
 import { ISLAND, ITEM } from './shapes.ts';
 import type { Stage, StageIsland, StageItem } from './stage.ts';
 
+/** A file being edited, shown above its item. */
+export interface Note {
+  item: string;
+  file: string;
+  added: number;
+  removed: number;
+  /** Files besides this one. */
+  more: number;
+  opacity: number;
+}
+
 /** Letter heights from the film, in world units. */
 const ISLAND_SIZE = 0.25;
 const ITEM_SIZE = 0.195;
 /**
  * Letter heights in pixels, measured at the middle of the view so that all names change over together.
- * Below these, island names, outside services and items in focus become tags. Other item names hide.
+ * Below these they become tags. Where not all tags fit, the busiest items keep theirs.
  */
 const ISLAND_LEAST = 12;
 const ITEM_LEAST = 9.5;
 /** A long name, squeezed to fit its block, gets some leeway. */
-const SQUEEZED_LEAST = 6;
+const SQUEEZED_LEAST = 8.5;
 const TAG_WIDEST = 130;
+/** An item's tag breaks between words rather than reach over its neighbor. */
+const ITEM_TAG_WIDEST = 76;
+/** Below this width in pixels, item tags cannot all fit. */
+const ITEM_NARROW = 44;
+/** Pixels between an item and the note about it. */
+const NOTE_LIFT = 12;
 
 /** A box on screen, by its center. */
 interface Box {
@@ -37,10 +54,10 @@ interface Name {
   /** Where its tag goes when the letters get too small. */
   tagAt: Vector3;
   /** What to do when the letters are too small. */
-  small: 'tag' | 'hide' | null;
+  small: boolean;
   opacity: number;
   light: number;
-  color: string;
+  color: string | null;
 }
 
 interface Tag {
@@ -59,6 +76,7 @@ export class Labels {
   private readonly texts = new Map<string, Text>();
   private readonly tags = new Map<string, Tag>();
   private used = new Set<string>();
+  private notes: Box[] = [];
 
   constructor(
     private readonly camera: Camera,
@@ -73,12 +91,15 @@ export class Labels {
   }
 
   /** `focus` holds the lit keys. `selected` comes first when tags compete for room. */
-  write(stage: Stage, palette: Palette, focus: ReadonlySet<string> | null, selected: string | null): void {
+  write(stage: Stage, palette: Palette, focus: ReadonlySet<string> | null, selected: string | null, notes: Note[]): void {
     const islands = [...stage.islands.values()].filter((o) => o.domain !== 'outside');
-    const items = [...stage.items.values()].sort((a, b) => +(b.key === selected) - +(a.key === selected));
+    const narrow = ITEM.w / this.camera.worldPerPixel() < ITEM_NARROW;
+    const rank = (o: StageItem) =>
+      (o.key === selected ? 8 : 0) + (focus?.has(o.key) ? 4 : 0) + (o.island.startsWith('outside.') ? 2 : 0) + (narrow ? o.busy : 0);
+    const items = [...stage.items.values()].sort((a, b) => rank(b) - rank(a));
     const names = [
       ...islands.map((o) => this.islandName(o, palette)),
-      ...items.map((o) => this.itemName(o, palette, stage.islands.get(o.island), !!focus?.has(o.key))),
+      ...items.map((o) => this.itemName(o, palette, stage.islands.get(o.island), items)),
     ];
 
     const taken: Box[] = [];
@@ -92,7 +113,7 @@ export class Labels {
       text.position.copy(name.at);
       text.scale.setScalar(name.size);
       if (text.visible) taken.push({ x, y, w: this.widthOf(text) * pixels, h: pixels });
-      if (name.small === 'tag' && name.opacity > 0.01) tagged.push(name);
+      if (name.small && name.opacity > 0.01) tagged.push(name);
     }
 
     this.used = new Set();
@@ -104,6 +125,11 @@ export class Labels {
       const at = route.label ?? route.points[route.points.length >> 1]!;
       this.placeTag(key, route.text, new Vector3(...at), smooth((p - 0.8) / 0.2) * light, null, taken, [0]);
     }
+    const { w, h } = this.camera.corner;
+    if (w) taken.push({ x: w / 2, y: h / 2, w, h });
+    const beams: Box[] = [];
+    this.notes = [];
+    for (const note of notes) this.placeNote(note, stage, palette, taken, beams);
     this.sweep(names);
   }
 
@@ -140,33 +166,43 @@ export class Labels {
       at: face.clone().setX(x + w / 2 - 0.13 - (width * size) / 2),
       size,
       tagAt: face,
-      small: size / this.camera.worldPerPixel() < ISLAND_LEAST ? 'tag' : null,
+      small: size / this.camera.worldPerPixel() < ISLAND_LEAST,
       opacity: smooth((o.p - 0.6) / 0.35) * (0.25 + 0.75 * o.light),
       light: o.light,
       color: palette.css(o),
     };
   }
 
-  private itemName(o: StageItem, palette: Palette, island: StageIsland | undefined, inFocus: boolean): Name {
+  private itemName(o: StageItem, palette: Palette, island: StageIsland | undefined, items: StageItem[]): Name {
     const [x, y, z] = o.at as [number, number, number];
     const words = displayName(o.key.slice(o.key.indexOf('.') + 1));
     const key = `item ${o.key}`;
     const text = this.textFor(key, words, palette);
-    const at = new Vector3(x, y + ITEM.h / 2 + 0.002, z + ITEM.d / 2 + 0.004);
+    const at = new Vector3(x, y + o.tall - ITEM.h / 2 + 0.002, z + ITEM.d / 2 + 0.004);
     const size = Math.min(ITEM_SIZE, (ITEM.w - 0.08) / this.widthOf(text));
     const pixel = this.camera.worldPerPixel();
     const readable = ITEM_SIZE / pixel >= ITEM_LEAST && size / pixel >= SQUEEZED_LEAST;
+    // A tall block in the row in front can stand before the name. It then goes above the item instead.
+    const here = this.camera.project(at);
+    const hidden = items.some((f) => {
+      if (f.island !== o.island || f.at[2]! <= z || f.tall < ITEM.h + 0.05) return false;
+      // Either the back edge of its lid or the machinery in the middle of it.
+      return [[0.1, ITEM.d / 2], [0.2, 0]].some(([up, back]) => {
+        const front = this.camera.project(new Vector3(f.at[0], f.at[1]! + f.tall + up!, f.at[2]! - back!));
+        return Math.abs(front.x - here.x) < (ITEM.w * 0.7) / pixel && front.y < here.y;
+      });
+    });
     return {
       text,
       key,
       words,
       at,
       size,
-      tagAt: at,
-      small: readable ? null : inFocus || island?.domain === 'outside' ? 'tag' : 'hide',
+      tagAt: hidden ? new Vector3(x, y + o.tall + 0.3, z) : at,
+      small: !readable || hidden,
       opacity: smooth((o.p - 0.4) / 0.15) * (0.25 + 0.75 * o.light),
       light: o.light,
-      color: palette.css(island),
+      color: island?.domain === 'outside' ? palette.css(island) : null,
     };
   }
 
@@ -193,15 +229,70 @@ export class Labels {
     element.style.transform = `translate(${(spot.x - w / 2).toFixed(1)}px, ${(spot.y - h / 2).toFixed(1)}px)`;
   }
 
+  /** Floats above its item, joined to it by a beam, in the first spot that covers no name. */
+  private placeNote(note: Note, stage: Stage, palette: Palette, taken: Box[], beams: Box[]): void {
+    const o = stage.items.get(note.item);
+    if (!o || o.p < 0.3 || o.light < 0.6) return;
+    const [x, y, z] = o.at as [number, number, number];
+    const top = this.camera.project(new Vector3(x, y + o.tall + 0.45, z));
+    const { width, height } = this.camera;
+    if (top.x < 0 || top.x > width || top.y < 0 || top.y > height) return;
+    const key = `note ${note.item}`;
+    const { element, w, h } = this.noteFor(key, note, palette.css(stage.islands.get(o.island)));
+    // Right above it, or off to one side with the beam near its end.
+    const middles = [0, w / 2 - 12, 12 - w / 2].map((side) => Math.min(width - w / 2 - 4, Math.max(w / 2 + 4, top.x + side)));
+    const beamOf = (b: Box): Box => ({ x: top.x, y: (b.y + h / 2 + top.y) / 2, w: 4, h: top.y - b.y - h / 2 });
+    const spot = [0, 1, 2, 3, 4]
+      .flatMap((r) => middles.map((x) => ({ x, y: top.y - NOTE_LIFT - h / 2 - r * (h * 0.6), w, h })))
+      .find((b) => b.y > h / 2 && ![...taken, ...beams].some((t) => overlap(b, t)) && !this.notes.some((t) => overlap(beamOf(b), t)));
+    if (!spot) return;
+    taken.push(spot);
+    this.notes.push(spot);
+    beams.push(beamOf(spot));
+    this.used.add(key);
+    element.style.opacity = note.opacity.toFixed(2);
+    element.style.transform = `translate(${(spot.x - w / 2).toFixed(1)}px, ${(spot.y - h / 2).toFixed(1)}px)`;
+    const beam = element.lastElementChild as HTMLElement;
+    beam.style.left = `${(top.x - spot.x + w / 2 - 2).toFixed(1)}px`;
+    beam.style.height = `${(top.y - spot.y - h / 2 + 6).toFixed(1)}px`;
+  }
+
+  private noteFor(key: string, { file, added, removed, more }: Note, color: string): Tag {
+    const words = [file, added && `+${added}`, removed && `−${removed}`, more && `${more} more ${more > 1 ? 'files' : 'file'}`].map((part) => part || '');
+    let tag = this.tags.get(key);
+    if (tag?.element.dataset.words !== words.join('|')) {
+      tag?.element.remove();
+      const element = document.createElement('div');
+      element.dataset.words = words.join('|');
+      element.style.cssText = `position:absolute;left:0;top:0;display:flex;gap:6px;padding:2px 7px;white-space:nowrap;
+        border:1px solid ${color};border-radius:5px;color:var(--text);background:var(--background);font:500 12px/16px var(--font)`;
+      words.forEach((part, i) => {
+        if (!part) return;
+        const span = document.createElement('span');
+        span.textContent = part;
+        span.style.cssText = i ? `color:${['', '#6fe39a', '#ff9d8a', '#9db6cc'][i]}` : 'max-width:190px;overflow:hidden;text-overflow:ellipsis';
+        element.append(span);
+      });
+      const beam = document.createElement('i');
+      beam.style.cssText = `position:absolute;top:100%;width:2px;border-radius:1px;background:${color};box-shadow:0 0 8px 1px ${color}`;
+      element.append(beam);
+      this.overlay.append(element);
+      tag = { element, w: element.offsetWidth, h: element.offsetHeight };
+      this.tags.set(key, tag);
+    }
+    return tag;
+  }
+
   private tagFor(key: string, words: string, border: string | null): Tag {
     let tag = this.tags.get(key);
     if (tag?.element.textContent !== words) {
       tag?.element.remove();
       const element = document.createElement('div');
       element.textContent = words;
-      element.style.cssText = `position:absolute;left:0;top:0;max-width:${TAG_WIDEST}px;padding:1px 4px;
-        overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;color:var(--text);
-        background:var(--background);font:${border ? '600 11px/13px' : '500 11px/14px'} var(--font)`;
+      element.style.cssText = `position:absolute;left:0;top:0;${key.startsWith('item ') ? `width:max-content;max-width:${ITEM_TAG_WIDEST}px;text-align:center` : `max-width:${TAG_WIDEST}px;white-space:nowrap`};padding:1px 4px;
+        overflow:hidden;text-overflow:ellipsis;border-radius:4px;color:var(--text);
+        background:${key.startsWith('item ') ? 'color-mix(in srgb, var(--background) 72%, transparent)' : 'var(--background)'};
+        font:${border ? '600 11px/13px' : key.startsWith('item ') ? '500 11px/12px' : '500 11px/14px'} var(--font)`;
       this.overlay.append(element);
       tag = { element, w: element.offsetWidth + (border ? 2 : 0), h: element.offsetHeight + (border ? 2 : 0) };
       this.tags.set(key, tag);

@@ -15,7 +15,7 @@ body {
   font: 14px/20px -apple-system, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
-header {
+body > header {
   display: grid;
   grid-template: auto auto / minmax(0, 1fr) minmax(0, 1fr);
   gap: 2px 24px;
@@ -65,9 +65,153 @@ time {
 .off {
   opacity: 0;
 }
-#picture {
+main {
+  position: relative;
   min-width: 0;
   min-height: 0;
+}
+#picture {
+  position: absolute;
+  inset: 0;
+}
+#legend {
+  /* The map slants, which leaves this corner empty. */
+  position: absolute;
+  left: 20px;
+  top: 4px;
+  width: 350px;
+  border: 1px solid #1d3247;
+  border-radius: 10px;
+  background: #0a121ddd;
+  font-size: 12px;
+  line-height: 15px;
+}
+/* The details name the kind, and the picked domain needs the room. */
+main:has(#details:not([hidden])) #legend {
+  display: none;
+}
+#legend summary {
+  padding: 8px 12px;
+  color: #d7e6f5;
+  font-weight: 600;
+  cursor: pointer;
+}
+#legend ul {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 8px;
+  margin: 0;
+  padding: 0 12px 0 8px;
+  list-style: none;
+}
+#legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+#legend b {
+  display: block;
+  color: #fff;
+}
+#legend span,
+#legend p {
+  color: #9db6cc;
+}
+#legend p {
+  margin: 4px 12px 10px;
+}
+#details {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 12px 16px;
+  border-left: 1px solid #1d3247;
+  background: #0a121d;
+  font-size: 13px;
+  line-height: 18px;
+}
+#details header {
+  display: grid;
+  position: sticky;
+  top: 0;
+  grid-template: auto auto / minmax(0, 1fr) auto;
+  gap: 0 8px;
+  padding: 10px 0;
+  background: #0a121d;
+}
+#details h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 18px;
+  line-height: 26px;
+}
+#details p {
+  margin: 0;
+  color: #9db6cc;
+}
+#details .close {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #d7e6f5;
+  font-size: 24px;
+  cursor: pointer;
+}
+#details ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#details li {
+  padding: 8px 0;
+  border-top: 1px solid #16273a;
+}
+#details li.now {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  background: #15293d;
+}
+#details .when {
+  color: #9db6cc;
+}
+#details .why {
+  color: #fff;
+}
+#details .file {
+  display: flex;
+  gap: 8px;
+}
+/* A long path loses its folders first, never the name of the file. */
+#details .path {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+#details .folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #7f98ae;
+}
+#details .name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#details .added {
+  color: #6fe39a;
+}
+#details .removed {
+  color: #ff9d8a;
 }
 footer {
   display: grid;
@@ -165,8 +309,24 @@ canvas#chart {
   place-self: center;
   padding: 24px;
 }
-@media (max-width: 760px) {
-  header {
+@media (max-width: 759px) {
+  #legend {
+    left: 8px;
+    width: auto;
+    max-width: calc(100% - 16px);
+  }
+  #legend summary {
+    padding: 12px;
+  }
+  #details {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: 42%;
+    border-top: 1px solid #1d3247;
+    border-left: 0;
+  }
+  body > header {
     grid-template: auto auto auto / minmax(0, 1fr);
     padding-inline: 16px;
     padding-bottom: 4px;
@@ -197,7 +357,7 @@ canvas#chart {
 }
 /* A phone on its side has no height to spare. */
 @media (max-height: 480px) {
-  header {
+  body > header {
     padding-top: 6px;
     padding-bottom: 0;
   }

@@ -182,7 +182,7 @@ export class Glass {
       put([x, y + 0.02, z], [1, 1, 1], [0, 0], none, 0, halo, color, smooth(p / 0.12) * fresh * light);
       put(
         [x, y, z],
-        [shown, shown * Math.max(0.01, smooth((p - 0.12) / 0.34)), shown],
+        [shown, shown * Math.max(0.01, smooth((p - 0.12) / 0.34)) * (item.tall / ITEM.h), shown],
         [0, 0],
         tint(glass.block, color, 0.15, glass.blockTint),
         glass.blockOpacity * (0.2 + 0.8 * light),
@@ -196,7 +196,7 @@ export class Glass {
       pieces.forEach((piece, i) => {
         const size = MACHINE_SCALE * Math.max(0, pop((p - 0.45 - (0.42 * i) / pieces.length) / 0.13));
         put(
-          [x + piece.x * MACHINE_SCALE, y + ITEM.h + piece.y * MACHINE_SCALE, z + piece.z * MACHINE_SCALE],
+          [x + piece.x * MACHINE_SCALE, y + item.tall + piece.y * MACHINE_SCALE, z + piece.z * MACHINE_SCALE],
           [size, size, size],
           [0, 0],
           piece.glow > 0.3 ? color.clone().multiplyScalar(glass.machineTint) : new Color(glass.machine),

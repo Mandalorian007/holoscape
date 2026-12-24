@@ -1,5 +1,6 @@
 import type { Atlas, ItemKind, Link } from '../atlas/types.ts';
 import type { PlacedBridge, PlacedCauseway, PlacedIsland, Point, Scene } from '../layout/types.ts';
+import { ITEM } from './shapes.ts';
 import type { Theme } from './theme.ts';
 
 /**
@@ -38,6 +39,9 @@ export interface StageItem extends Thing {
   /** How busy it looks now, and how busy it is, 0 to 1. */
   heat: number;
   busy: number;
+  /** Height of its block now, and where it is heading. */
+  tall: number;
+  toTall: number;
 }
 
 export interface Route {
@@ -66,6 +70,8 @@ export interface StageCauseway extends Thing {
 type Motion = Theme['motion'];
 
 const FLASH = 1.4;
+/** Added to the block of the largest item. More would hide the row behind it. */
+export const RISE = 0.5;
 /** Between these numbers of bridges, the ones between islands step back so the islands lead. */
 const CROWDED = [35, 60] as const;
 
@@ -78,7 +84,7 @@ export class Stage {
   version = 0;
   private lit: ReadonlySet<string> | null = null;
 
-  set(atlas: Atlas, scene: Scene, motion: Motion, activity?: ReadonlyMap<string, number>): void {
+  set(atlas: Atlas, scene: Scene, motion: Motion, activity?: ReadonlyMap<string, number>, sizes?: ReadonlyMap<string, number>): void {
     const kinds = new Map<string, ItemKind>();
     for (const item of [...atlas.domains.flatMap((d) => d.items), ...atlas.outside]) kinds.set(item.key, item.kind);
     const links = new Map(atlas.links.map((l) => [l.key, l]));
@@ -97,13 +103,14 @@ export class Stage {
       const to = [s.x, s.y, s.z];
       const old = this.items.get(s.key);
       const busy = activity?.get(s.key) ?? 0;
+      const toTall = ITEM.h + RISE * Math.min(1, sizes?.get(s.key) ?? 0);
       if (old) {
         if (!same(old.to, to)) this.version++;
-        Object.assign(old, { want: true, to, busy, island: s.island, nextKind: old.kind === kind ? undefined : kind });
+        Object.assign(old, { want: true, to, busy, toTall, island: s.island, nextKind: old.kind === kind ? undefined : kind });
       } else {
         const p = -(turn++ * gap) / motion.item;
         const { key, island } = s;
-        this.items.set(key, { key, island, kind, at: [...to], to, p, want: true, light: 1, hot: 0, heat: 0, busy });
+        this.items.set(key, { key, island, kind, at: [...to], to, p, want: true, light: 1, hot: 0, heat: 0, busy, tall: toTall, toTall });
         this.version++;
       }
     }
@@ -258,6 +265,7 @@ export class Stage {
     this.islands.forEach((o, id) => glow(id, o));
     this.items.forEach((o, key) => {
       glow(key, o);
+      o.tall = ease(o.tall, o.toTall, motion.move);
       const busy = o.want ? o.busy : 0;
       o.heat = ease(o.heat, busy, busy > o.heat ? motion.flare : motion.settle);
     });

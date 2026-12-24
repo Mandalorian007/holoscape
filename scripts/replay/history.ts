@@ -10,6 +10,7 @@ export interface FileChange {
   from?: string;
   /** Empty for a deletion. */
   blob: string;
+  /** Not text anyone writes: images and the like, and lock files. Its lines count as none. */
   binary: boolean;
   added: number;
   removed: number;
@@ -21,6 +22,9 @@ export interface Commit {
   subject: string;
   files: FileChange[];
 }
+
+/** Written by package managers, often thousands of lines at a time. */
+const LOCK_FILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|bun\.lockb?|(yarn|Cargo|poetry|uv|Gemfile|composer|Pipfile)\.lock|go\.sum)$/;
 
 const git = (repo: string, args: string[], input?: string): Buffer =>
   execFileSync('git', ['-C', repo, '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', ...args], {
@@ -42,7 +46,7 @@ export function readHistory(repo: string, branch = 'main'): Commit[] {
     const files = raw.map((line, i): FileChange => {
       const [meta = '', first = '', second] = line.split('\t');
       const [, , , blob = '', status = ''] = meta.split(' ');
-      const [added, removed] = counts[i] ?? [];
+      const [added, removed] = LOCK_FILE.test(second ?? first) ? ['-', '-'] : (counts[i] ?? []);
       return {
         status: status.startsWith('R') ? 'R' : status === 'A' || status === 'D' ? status : 'M',
         path: second ?? first,

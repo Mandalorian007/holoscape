@@ -42,6 +42,9 @@ export function madeUpReplay(): Replay {
     ['2026-06-11', 'Send receipts', [['mail.sender', 'born', 80, 0]]],
     ['2026-06-12', 'Fix a typo', [['mail.sender', 'changed', 1, 1]]],
   ];
+  for (const [, , changes] of steps) {
+    for (const change of changes) change.push([[`src/${change[0].replace('.', '/')}.ts`, change[2], change[3]]]);
+  }
   const bridge = (key: string): Span[] => {
     const link = atlas.links.find((l) => l.key === key)!;
     return [[Math.max(items[link.from]![0]![0], items[link.to]![0]![0])]];

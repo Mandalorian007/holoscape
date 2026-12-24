@@ -3,13 +3,14 @@ import { aliveAt, captionAt } from '../../src/replay/state.ts';
 import { assemble } from './assemble.ts';
 import { readBlobs, readHistory } from './history.ts';
 
-// node scripts/replay/build.ts <repo> <atlas> [<retired>] <out.json>
+// node scripts/replay/build.ts [--shape=<width ÷ height>] <repo> <atlas> [<retired>] <out.json>
 
 const args = process.argv.slice(2);
+const shape = args[0]?.startsWith('--shape=') ? Number(args.shift()!.slice(8)) : undefined;
 const out = args.pop();
 const [repo, atlas, retired] = args;
-if (!repo || !atlas || !out?.endsWith('.json')) {
-  console.error('Usage: node scripts/replay/build.ts <repo> <atlas> [<retired>] <out.json>');
+if (!((shape ?? 1) > 0) || !repo || !atlas || !out?.endsWith('.json')) {
+  console.error('Usage: node scripts/replay/build.ts [--shape=<width ÷ height>] <repo> <atlas> [<retired>] <out.json>');
   process.exit(1);
 }
 
@@ -21,6 +22,7 @@ const { replay, report } = assemble({
   commits,
   blobs: readBlobs(repo, readable.map((f) => f.blob)),
   atlas: readFileSync(atlas, 'utf8'),
+  ...(shape && { shape }),
   ...(retired && { retired: readFileSync(retired, 'utf8') }),
 });
 const json = JSON.stringify(replay);

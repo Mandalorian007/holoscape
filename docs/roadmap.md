@@ -10,6 +10,8 @@ Each step has to hold up before the next one starts.
 | 4. Workbench | Chat, app and Holoscape side by side | You build a real feature with it open and do not want to close it |
 | Later | Show planned work as ghosts before it is built. More themes | Only after the first four hold up |
 
+Steps 1 and 2 are built and in use on one real repo. Neither is signed off yet.
+
 Not in step 1: watching a repo, agents, chat, the app preview, git history, planned ghosts.
 
 ## Added: why replay is second

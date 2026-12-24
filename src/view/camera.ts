@@ -21,6 +21,14 @@ interface Shot {
   distance: number;
 }
 
+export interface Edges {
+  top: number;
+  right: number;
+  bottom: number;
+  /** Something in the top left corner that notes stay clear of. The map may lie under it. */
+  corner?: { w: number; h: number };
+}
+
 /** Looks at everything from one locked angle. Only its distance and center ever change. */
 export class Camera {
   readonly three = new PerspectiveCamera(24, 1, 0.1, 1000);
@@ -31,6 +39,14 @@ export class Camera {
   height = 1;
   /** True once the user has zoomed or panned. It then stays put until `showAll`. */
   moved = false;
+  /** Extra room above the back rows, for blocks that grow. */
+  headroom = 0;
+  /** Pixels at the edges to keep clear for something else. */
+  private covered: Edges = { top: 0, right: 0, bottom: 0 };
+
+  get corner(): { w: number; h: number } {
+    return this.covered.corner ?? { w: 0, h: 0 };
+  }
 
   private boxes: Box[] = [];
   private full: Shot = { x: 0, y: 0, distance: CLOSEST_FIT };
@@ -40,6 +56,11 @@ export class Camera {
 
   frame(boxes: Box[]): void {
     this.boxes = boxes;
+    this.fit();
+  }
+
+  cover(edges: Edges): void {
+    this.covered = edges;
     this.fit();
   }
 
@@ -145,7 +166,7 @@ export class Camera {
       [-1, 1].flatMap((side) => [
         new Vector3(x + side * (w / 2 + 0.05), y - ISLAND.height, z + d / 2),
         // Room for the tallest machinery on the back row.
-        new Vector3(x + side * (w / 2 + 0.05), y + 0.85, z - d / 2 + 0.4),
+        new Vector3(x + side * (w / 2 + 0.05), y + 0.85 + this.headroom, z - d / 2 + 0.4),
       ]),
     );
   }
@@ -160,8 +181,8 @@ export class Camera {
     if (!this.boxes.length) return;
     const points = this.corners().map((c) => [c.dot(this.right), c.dot(this.up), c.dot(this.toViewer)] as const);
     const half = Math.tan(MathUtils.degToRad(this.three.fov) / 2);
-    const tanY = half * Math.max(0.5, 1 - (2 * MARGIN) / this.height);
-    const tanX = half * this.three.aspect * Math.max(0.5, 1 - (2 * MARGIN) / this.width);
+    const tanY = half * Math.max(0.3, 1 - (2 * MARGIN + this.covered.top + this.covered.bottom) / this.height);
+    const tanX = half * this.three.aspect * Math.max(0.3, 1 - (2 * MARGIN + this.covered.right) / this.width);
     let [x0, x1, y0, y1] = this.bounds();
     let [x, y, distance] = [(x0 + x1) / 2, (y0 + y1) / 2, CLOSEST_FIT];
     // Perspective shifts the balance as the distance changes, so settle both together.
@@ -181,7 +202,8 @@ export class Camera {
       x += ((x0 + x1) / 2) * distance;
       y += ((y0 + y1) / 2) * distance;
     }
-    this.full = { x, y, distance };
+    const pixel = this.worldPerPixel(distance);
+    this.full = { x: x + (this.covered.right / 2) * pixel, y: y + ((this.covered.top - this.covered.bottom) / 2) * pixel, distance };
   }
 
   private place(): void {

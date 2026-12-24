@@ -114,9 +114,11 @@ test('a domain can be selected while playing', async ({ page }) => {
   await open(page);
   await press(page, 'Home');
   await idle(page);
+  const { x, y, width, height } = (await page.locator('#picture').boundingBox())!;
   await page.keyboard.press('Space');
-  // The camera opens on the first island, so that is what is in the middle.
-  await page.locator('#picture').click();
+  // The camera opens on the first island, so that is what is in the middle, until the film moves on.
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(page.locator('#details').getByRole('heading')).toHaveText(/Shop|Cart/);
   await expect.poll(() => stepOf(page)).toBeGreaterThanOrEqual(1);
   await expect(button(page, 'Pause')).toBeVisible();
   await page.keyboard.press('Space');
@@ -168,6 +170,41 @@ for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE, 'small
     expect(await page.locator('#subject').evaluate((e) => e.clientHeight)).toBe(20);
   });
 }
+
+for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE })) {
+  test(`edited files are named on the map and listed for what is picked: ${name}`, async ({ page }) => {
+    await open(page, size);
+    await press(page, 'Home');
+    await press(page, 'ArrowRight', 3);
+    await idle(page);
+    const note = page.locator('#picture').getByText('cart.ts', { exact: true });
+    await expect(note).toBeVisible();
+    await expect(page.locator('#picture').getByText('+30', { exact: true })).toBeVisible();
+
+    // Straight below the note is the item it is about.
+    const beam = (await note.locator('xpath=..').locator('i').boundingBox())!;
+    await page.mouse.click(beam.x + 1, beam.y + beam.height + 22);
+    const details = page.locator('#details');
+    await expect(details.getByRole('heading')).toHaveText('Cart');
+    await expect(details).toContainText('Page · 140 lines');
+    await expect(details.getByRole('listitem')).toHaveCount(2);
+    await expect(details.getByRole('listitem').first()).toContainText('src/shop/cart.ts+30−10');
+    await press(page, 'ArrowLeft', 3);
+    await expect(details.getByRole('listitem')).toHaveCount(1);
+
+    await button(page, 'Close details').click();
+    await expect(details).toBeHidden();
+  });
+}
+
+test('the legend explains the kinds in use, and no others', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#legend li b')).toHaveText(['Page', 'API', 'Database', 'Job']);
+  await open(page, PHONE);
+  await expect(page.locator('#legend ul')).toBeHidden();
+  await page.locator('#legend summary').click();
+  await expect(page.locator('#legend ul')).toBeVisible();
+});
 
 test('a missing replay says so', async ({ page }) => {
   await page.route('**/replay.json', (route) => route.fulfill({ status: 404 }));

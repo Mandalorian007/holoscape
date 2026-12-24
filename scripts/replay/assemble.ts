@@ -3,7 +3,7 @@ import type { Atlas, Link } from '../../src/atlas/types.ts';
 import { layout, type Lock } from '../../src/layout/index.ts';
 import type { Scene } from '../../src/layout/types.ts';
 import { stateAt } from '../../src/replay/state.ts';
-import type { BridgeLife, IslandLife, ItemChange, Proof, Replay, Span, Step } from '../../src/replay/types.ts';
+import type { BridgeLife, FileChange, IslandLife, ItemChange, Proof, Replay, Span, Step } from '../../src/replay/types.ts';
 import { findProof, routesOf, type Source, type Target } from './evidence.ts';
 import type { Commit } from './history.ts';
 import { definition, ownerOf, rulesOf } from './paths.ts';
@@ -16,6 +16,8 @@ export interface Input {
   retired?: string;
   /** The live map's lock, if it has one. */
   lock?: Lock;
+  /** Width ÷ height of the screen to lay out for, when there is no lock. */
+  shape?: number;
 }
 
 export interface Report {
@@ -36,10 +38,10 @@ interface File {
   last: { path: string };
 }
 
-type Counts = Map<string, { added: number; removed: number }>;
+type Counts = Map<string, { added: number; removed: number; files: FileChange[] }>;
 
 /** Turns a history and an atlas into a replay. Throws if the film would not end on today's map. */
-export function assemble({ commits, blobs, atlas: text, retired = '', lock }: Input): { replay: Replay; report: Report } {
+export function assemble({ commits, blobs, atlas: text, retired = '', lock, shape }: Input): { replay: Replay; report: Report } {
   const today = parseAtlas(text);
   const past = parseAtlas(retired);
   const whole = parseAtlas(`${text}\n${retired}`);
@@ -47,7 +49,7 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock }: In
   const problems = [...today.problems, ...whole.problems.filter((p) => p.line > text.split('\n').length && !/items were merged|already defined/.test(p.message))]
     .map((p) => `Line ${p.line}: ${p.message}`);
 
-  const live = layout(today.atlas, lock);
+  const live = layout(today.atlas, lock, shape);
   const plan = layout(whole.atlas, live.lock);
   // The layout moves a label when something new takes its spot. In a film it stays where today's map has it.
   const labels = new Map(live.scene.bridges.map((b) => [b.key, b.label]));
@@ -73,9 +75,10 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock }: In
 
   commits.forEach((commit, step) => {
     const counts: Counts = new Map();
-    const count = (key: string, added: number, removed: number) => {
-      const c = counts.get(key) ?? { added: 0, removed: 0 };
-      counts.set(key, { added: c.added + added, removed: c.removed + removed });
+    const count = (key: string, path: string | undefined, added: number, removed: number) => {
+      const c = counts.get(key) ?? { added: 0, removed: 0, files: [] };
+      if (path) c.files.push([path, added, removed]);
+      counts.set(key, { added: c.added + added, removed: c.removed + removed, files: c.files });
     };
     const before = new Map<string, File>();
     let uncovered = 0;
@@ -97,10 +100,10 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock }: In
       if (status !== 'D') files.set(path, file);
       if (old && was) itemsNow.get(was)?.delete(old);
       if (is) itemsNow.set(is, (itemsNow.get(is) ?? new Set()).add(file));
-      if (was && (was === is || !is)) count(was, added, removed);
+      if (was && (was === is || !is)) count(was, path, added, removed);
       else {
-        if (was) count(was, 0, old!.lines);
-        if (is) count(is, file.lines, 0);
+        if (was) count(was, old!.path, 0, old!.lines);
+        if (is) count(is, path, file.lines, 0);
       }
 
       const shared = symbols.some((r) => r.test.test(path) || r.test.test(last.path));
@@ -120,7 +123,7 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock }: In
       if (is) symbolLines.set(id, is);
       else symbolLines.delete(id);
       const [added, removed] = [extra(is, was), extra(was, is)];
-      if (added || removed) count(item, added, removed);
+      if (added || removed) count(item, file?.path, added, removed);
     }
 
     const alive = new Set([...itemsNow].filter(([, set]) => set.size).map(([key]) => key));
@@ -128,11 +131,11 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock }: In
     for (const key of alive) if (!isOpen(itemSpans.get(key))) itemSpans.set(key, [...(itemSpans.get(key) ?? []), [step]]);
     for (const [key, spans] of itemSpans) if (isOpen(spans) && !alive.has(key)) spans.at(-1)![1] = step;
 
-    const changes = [...counts].flatMap(([key, { added, removed }]): ItemChange[] => {
+    const changes = [...counts].flatMap(([key, { added, removed, files }]): ItemChange[] => {
       const span = itemSpans.get(key)?.at(-1);
       // A part that came and went inside one step was never there.
       if (!span || (!alive.has(key) && span[1] !== step)) return [];
-      return [[key, span[1] === step ? 'gone' : span[0] === step ? 'born' : 'changed', added, removed]];
+      return [[key, span[1] === step ? 'gone' : span[0] === step ? 'born' : 'changed', added, removed, files.sort((a, b) => b[1] + b[2] - a[1] - a[2])]];
     });
     steps.push({ hash: commit.hash.slice(0, 7), date: commit.date, subject: commit.subject, changes, ...(uncovered && { uncovered }) });
     gatherProofs(step, alive);

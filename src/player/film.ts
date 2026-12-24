@@ -24,6 +24,8 @@ export interface Film {
   /** When the map stops being empty, in seconds, and the island the camera opens on. */
   opening: number;
   first?: Box;
+  /** Most lines any item ever had. */
+  largest: number;
 }
 
 export function filmOf(replay: Replay): Film {
@@ -44,8 +46,16 @@ export function filmOf(replay: Replay): Film {
   const timing = natural.seconds > LONGEST ? pace(replay, LONGEST) : natural;
   const birth = (id: string) => replay.islands[id]?.spans[0]?.[0] ?? Infinity;
   const first = domains.map(({ id }) => id).reduce((a, b) => (birth(b) < birth(a) ? b : a), domains[0]?.id ?? '');
+  let largest = 1;
+  const lines = new Map<string, number>();
+  for (const [key, kind, added, removed] of replay.steps.flatMap((s) => s.changes)) {
+    const now = (kind === 'born' ? 0 : (lines.get(key) ?? 0)) + added - removed;
+    lines.set(key, now);
+    largest = Math.max(largest, now);
+  }
   return {
     replay,
+    largest,
     pace: timing,
     marks,
     gaps,

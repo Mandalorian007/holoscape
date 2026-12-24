@@ -2,21 +2,25 @@ import { ACESFilmicToneMapping, Box3, Color, Ray, Raycaster, Scene as World, Vec
 import type { Atlas } from '../atlas/types.ts';
 import type { Scene } from '../layout/types.ts';
 import { Bridges } from './bridges.ts';
-import { Camera, type Box } from './camera.ts';
+import { Camera, type Box, type Edges } from './camera.ts';
 import { Glass, Palette } from './glass.ts';
-import { Labels } from './labels.ts';
+import { Labels, type Note } from './labels.ts';
 import { applyTheme, lightUniforms } from './shaders.ts';
 import { ISLAND, ITEM } from './shapes.ts';
-import { Stage, connectedTo } from './stage.ts';
+import { RISE, Stage, connectedTo } from './stage.ts';
 import { film, type Theme } from './theme.ts';
 
 export type { Box } from './camera.ts';
+export type { Note } from './labels.ts';
+export { kindPictures } from './legend.ts';
 export type { Theme } from './theme.ts';
 export { film } from './theme.ts';
 
 export interface MountOptions {
   /** The film's look when left out. */
   theme?: Theme;
+  /** Called with the item or island the user picked, or null when the choice is cleared. */
+  onSelect?: (key: string | null) => void;
 }
 
 export interface Update {
@@ -24,6 +28,8 @@ export interface Update {
   scene: Scene;
   /** How busy each item is, 0 to 1, by key. A busy item glows, and settles as the number falls. */
   activity?: ReadonlyMap<string, number>;
+  /** How large each item is, 0 to 1, by key. Larger ones stand taller. */
+  sizes?: ReadonlyMap<string, number>;
   /** Places the camera keeps in view. The islands of the scene when left out. */
   frame?: Box[];
   /** Lands on this state at once instead of building up to it. */
@@ -35,6 +41,12 @@ export interface Update {
 export interface View {
   /** Shows this atlas, animating only what differs from the last one. */
   update(next: Update): void;
+  /** Files being edited, most important first. Replaces the ones on show. */
+  note(notes: Note[]): void;
+  /** Lights an item or island and what it connects to. */
+  select(key: string | null): void;
+  /** Fits the map clear of these edges, in pixels: something lies over them, or notes need the room. */
+  cover(edges: Edges): void;
   setTheme(theme: Theme): void;
   /** Fits the element again. Called automatically when the element changes size. */
   resize(): void;
@@ -52,6 +64,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   let selected: string | null = null;
   let lit: Set<string> | null = null;
   let speed = 1;
+  let notes: Note[] = [];
 
   const root = document.createElement('div');
   root.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden';
@@ -114,16 +127,18 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
     worldPerPixel.value = camera.worldPerPixel();
     glass.write(stage, palette);
     bridges.write(stage, palette);
-    labels.write(stage, palette, lit, selected);
+    labels.write(stage, palette, lit, selected, notes);
     showAll.hidden = !camera.moved;
     renderer.render(world, camera.three);
   }
 
   // ---- Focus
   function select(key: string | null): void {
+    const changed = key !== selected;
     selected = key;
     lit = key === null ? null : connectedTo(atlas, scene, key);
     stage.focus(lit);
+    if (changed) options.onSelect?.(key);
     invalidate();
   }
 
@@ -142,11 +157,11 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
       return { best, distance };
     };
     const item = nearest(
-      [...stage.items.values()].map(({ key, at: [x, y, z] }) => [
+      [...stage.items.values()].map(({ key, tall, at: [x, y, z] }) => [
         key,
         new Box3(
           new Vector3(x! - ITEM.w / 2, y!, z! - ITEM.d / 2),
-          new Vector3(x! + ITEM.w / 2, y! + ITEM.h + 0.35, z! + ITEM.d / 2),
+          new Vector3(x! + ITEM.w / 2, y! + tall + 0.35, z! + ITEM.d / 2),
         ),
       ]),
     );
@@ -268,7 +283,8 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   return {
     update(next) {
       ({ atlas, scene, speed = 1 } = next);
-      stage.set(atlas, scene, theme.motion, next.activity);
+      stage.set(atlas, scene, theme.motion, next.activity, next.sizes);
+      camera.headroom = next.sizes ? RISE * 0.7 : 0;
       camera.frame(next.frame ?? scene.islands);
       const domains = new Set(scene.islands.map((i) => i.domain).filter((d) => d !== 'outside')).size;
       const items = scene.items.length;
@@ -279,6 +295,18 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
         stage.finish(theme);
         camera.hurry();
       }
+    },
+    note(next) {
+      if (JSON.stringify(next) === JSON.stringify(notes)) return;
+      notes = next;
+      invalidate();
+    },
+    select,
+    cover(edges) {
+      camera.cover(edges);
+      showAll.style.marginRight = `${edges.right}px`;
+      showAll.style.marginBottom = `${edges.bottom}px`;
+      invalidate();
     },
     setTheme,
     resize,

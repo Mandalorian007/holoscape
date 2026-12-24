@@ -1,10 +1,17 @@
 import './page.css';
-import { stateAt, stepAt, type Replay } from '../replay/index.ts';
+import { stateAt, stepAt, type Replay, type ReplayState } from '../replay/index.ts';
 import { film as theme, mount } from '../view/index.ts';
 import { Chart } from './chart.ts';
+import { Details } from './details.ts';
+import { notesAt, notesDuring } from './edits.ts';
 import { filmOf, frameAt, type Mark } from './film.ts';
+import { drawLegend } from './legend.ts';
 
-const SPEEDS = [1, 2, 4];
+const SPEEDS = [0.5, 1, 2, 4];
+/** Below this width the details lie over the bottom of the picture and the legend starts closed. */
+const NARROW = 760;
+/** Pixels kept free above the map, so that files edited in the back row have room. */
+const NOTES = 36;
 /** Things are built faster than in the still view, to keep up with the commits. */
 const BUILD = 1.4;
 /** Seconds that words stay up, however fast the film runs. */
@@ -24,7 +31,8 @@ function start(replay: Replay): void {
   const film = filmOf(replay);
   const { starts, seconds } = film.pace;
   const { steps } = replay;
-  const view = mount(find('#picture'));
+  const picture = find<HTMLElement>('#picture');
+  const view = mount(picture, { onSelect: pick });
   const chart = new Chart(find('#chart'), film);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -34,25 +42,56 @@ function start(replay: Replay): void {
   /** Whether this showing went through the opening. After a jump into the middle the camera takes in everything. */
   let opening = true;
   /** The step, framing and ending on show. The view only hears of it when one of these changes. */
-  let shown = { step: -2, framed: 0, over: false };
+  let shown = { step: -2, framed: 0, over: false, picked: null as string | null };
+  let picked: string | null = null;
+  let state: ReplayState | null = null;
+  const details = new Details(find('#details'), replay, () => view.select(null));
+
+  /** The camera goes to the domain of whatever was picked, and stays there while the film plays on. */
+  function pick(key: string | null): void {
+    picked = key;
+    show(false);
+    cover();
+  }
+
+  function cover(): void {
+    const { offsetWidth, offsetHeight } = find<HTMLElement>('#details');
+    const legend = find<HTMLElement>('#legend');
+    const corner = { w: legend.offsetLeft + legend.offsetWidth, h: legend.offsetTop + legend.offsetHeight };
+    if (picture.clientWidth < NARROW) view.cover({ top: NOTES, right: 0, bottom: offsetHeight, corner });
+    else view.cover({ top: NOTES, right: offsetWidth, bottom: 0, corner });
+  }
 
   // ---- The picture
   function show(jump: boolean): void {
     const { step } = stepAt(film.pace, time);
     if (jump) opening = time <= film.opening;
-    const frame = frameAt(film, step, opening ? Math.max(0, time - film.opening) / OPENING : 1);
+    const home = picked && (replay.scene.items.find((i) => i.key === picked)?.island ?? picked);
+    const near = state?.scene.islands.find((i) => i.id === home);
+    const frame = near ? [near] : frameAt(film, step, opening ? Math.max(0, time - film.opening) / OPENING : 1);
     const over = time >= seconds;
-    if (step !== shown.step || frame.length !== shown.framed || over !== shown.over) {
-      const { scene, items } = stateAt(replay, step);
+    if (step !== shown.step || frame.length !== shown.framed || over !== shown.over || picked !== shown.picked) {
+      if (state?.step !== step) state = stateAt(replay, step);
+      const { scene, items } = state;
       // Squared, so what is being worked on now stands out from what was. The film ends at rest.
       const activity = new Map(over ? [] : [...items].map(([key, { heat }]) => [key, heat ** 2]));
-      view.update({ atlas: replay.atlas, scene, activity, frame, jump, speed: BUILD * speed });
+      // By square root, so that small parts still differ from each other.
+      const sizes = new Map([...items].map(([key, { lines }]) => [key, Math.sqrt(Math.max(0, lines) / film.largest)]));
+      view.update({ atlas: replay.atlas, scene, activity, sizes, frame, jump, speed: BUILD * speed });
     }
     // Playback can pass several steps in one frame. None of their announcements is lost.
     if (jump || step !== shown.step) announce(jump ? step : shown.step + 1, step, jump);
-    shown = { step, framed: frame.length, over };
+    shown = { step, framed: frame.length, over, picked };
+    note();
+    details.draw(picked, state);
     tell(step, jump);
     chart.draw(time);
+  }
+
+  function note(): void {
+    const most = picture.clientWidth < NARROW ? 2 : 5;
+    const { step, over } = shown;
+    view.note(playing ? notesDuring(replay, film.pace, time, speed, most) : over ? [] : notesAt(replay, step, most));
   }
 
   // ---- The words
@@ -121,6 +160,7 @@ function start(replay: Replay): void {
     find('#play').setAttribute('aria-label', label);
     // At rest the words belong to the step on show, also when they were still waiting for their turn.
     if (!on) tell(shown.step, true);
+    note();
   }
 
   function go(to: number): void {
@@ -138,7 +178,7 @@ function start(replay: Replay): void {
   const speeds = SPEEDS.map((value) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = `${value}×`;
+    button.textContent = value === 0.5 ? '½×' : `${value}×`;
     button.onclick = () => {
       speed = value;
       for (const other of speeds) other.setAttribute('aria-pressed', String(other === button));
@@ -219,6 +259,12 @@ function start(replay: Replay): void {
     play(false);
   });
 
+  const key = find<HTMLDetailsElement>('#legend');
+  drawLegend(find('#legend div'), replay);
+  key.open = innerWidth >= NARROW && innerHeight >= 600;
+
+  const covering = new ResizeObserver(cover);
+  for (const part of [picture, key]) covering.observe(part);
   new ResizeObserver(() => {
     chart.resize();
     chart.draw(time);
@@ -244,6 +290,6 @@ try {
   const trouble = document.createElement('p');
   trouble.id = 'trouble';
   trouble.textContent = 'This replay could not be loaded.';
-  find('#picture').replaceWith(trouble);
+  find('main').replaceWith(trouble);
   find('footer').remove();
 }

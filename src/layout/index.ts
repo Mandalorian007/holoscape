@@ -3,16 +3,19 @@ import { placeLabels } from './labels.ts';
 import { close, open, type Lock, type State } from './lock.ts';
 import { forget, place } from './placement.ts';
 import { route } from './routing.ts';
-import type { LayoutFn, LayoutResult, Point } from './types.ts';
+import type { LayoutResult, Point } from './types.ts';
 import { bridgePoints, causewaysOf, islandsOf, itemsOf, placeOnMap } from './world.ts';
 
 export { formatLock, parseLock, type Lock } from './lock.ts';
 export { metrics, type Metrics } from './metrics.ts';
 
-/** Keeps every valid place in the lock and adds what is missing. Laying out without a lock is a full tidy. */
-export const layout: LayoutFn<Lock> = (atlas, previous) => {
+/**
+ * Keeps every valid place in the lock and adds what is missing. Laying out without a lock is a full tidy,
+ * which aims for `shape`, the width ÷ height of the screen it is for.
+ */
+export const layout = (atlas: Atlas, previous?: Lock, shape?: number): LayoutResult<Lock> => {
   const state = open(previous);
-  place(state, atlas);
+  place(state, atlas, shape);
   return finish(state, atlas);
 };
 

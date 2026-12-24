@@ -2,6 +2,8 @@ import { expect, type Page } from '@playwright/test';
 
 declare global {
   interface Window {
+    /** The browser's own requestAnimationFrame, which is not counted. */
+    frame: typeof requestAnimationFrame;
     /** Draw calls and frame requests so far. */
     work: number;
   }
@@ -15,6 +17,7 @@ export async function watch({ page, baseURL }: { page: Page; baseURL?: string })
   });
   await page.addInitScript(() => {
     window.work = 0;
+    window.frame = window.requestAnimationFrame.bind(window);
     const count = (owner: object, name: string) => {
       const target = owner as Record<string, (...args: unknown[]) => unknown>;
       const original = target[name]!;
@@ -36,7 +39,8 @@ export async function idle(page: Page): Promise<number> {
   await expect
     .poll(
       async () => {
-        const now = await page.evaluate(() => window.work);
+        // On a busy machine a requested frame can take over a second to come, so let it come first.
+        const now = await page.evaluate(() => new Promise<number>((done) => window.frame(() => window.frame(() => done(window.work)))));
         const still = now > 0 && now === before;
         before = now;
         return still;

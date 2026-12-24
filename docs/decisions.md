@@ -33,6 +33,12 @@ Project manager calls. Any of them can be reversed.
 - **Look.** The film is the look. It is the default theme, held in one swappable module, so other themes can come later.
 - **Order and organization.** Left to the project manager. Replay moves up to directly after layout.
 
+## From the owner's first look at a replay, 2026-12-23
+
+- **Names inside a domain have to be readable without zooming.** Every item is named at every zoom, and a replay can be laid out for a wide screen (`--shape`).
+- **Edited files show where they belong.** They were missing from the first version by oversight, not by choice.
+- **Height and a legend.** Height stands for the amount of code, so it is not only decoration.
+
 ## Open: answered by using it
 
 - **Do you watch the map or the app?** If it is only ever the app, Holoscape shrinks to a small strip and the atlas stays as agent context.

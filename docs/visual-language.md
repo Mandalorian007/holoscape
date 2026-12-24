@@ -12,6 +12,9 @@ The target is the film: open [`prototype/demo.html`](prototype/demo.html) in a b
 
 - **Island**: one domain, a glass slab with its name on the front edge. Domains step down in terraces from the user-facing side to outside services.
 - **Item**: a labelled block with small machinery on top that shows its kind. Each appears once, on its own island.
+- **Height**: a block is taller the more lines of code it has, by square root and against the largest item the repo ever had. Lock files do not count.
+- **Names**: every item is named at every zoom. When its printed name is too small, or a taller block hides it, a tag takes over.
+- **Legend**: explains the shapes in use. It is drawn with the same models as the map.
 - **Bridge**: a flat trace joining one specific item to one other item, with a round plug at each end. Events are dashed.
 - **Agent**: a glowing orb with a beam to the spot it is working on. A tag above shows the current file and lines added.
 
@@ -67,7 +70,8 @@ The target is the film: open [`prototype/demo.html`](prototype/demo.html) in a b
 
 | Effect | In the film | In Holoscape |
 | --- | --- | --- |
-| Orb and file tag | Agent editing | The same, for agents and people |
+| Orb | Agent editing | The same, for agents and people |
+| File tag | Agent editing | The files a step edited, over the item they belong to, with lines added and removed. Clicking an item or domain lists all its edits so far |
 | Focus dimming | One domain at a time | Changed or selected items, everything else quiet |
 | Lit path | One order's journey | Everything connected to a selected item |
 | Red | Live service down | Checker problem, or failing build or tests if we can tell |

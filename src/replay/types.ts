@@ -7,8 +7,11 @@ export type Span = [born: number, gone?: number];
 
 export type ChangeKind = 'born' | 'changed' | 'gone';
 
-/** One item touched by a step, with the lines added and removed in its files. */
-export type ItemChange = [key: string, kind: ChangeKind, added: number, removed: number];
+/** One file edited by a step, as named at that commit. */
+export type FileChange = [path: string, added: number, removed: number];
+
+/** One item touched by a step, with the lines added and removed in its files. The files run from most to least changed. */
+export type ItemChange = [key: string, kind: ChangeKind, added: number, removed: number, files?: FileChange[]];
 
 export interface Step {
   hash: string;

@@ -163,6 +163,7 @@ export function bridgeMaterial(
     uniforms: { ...light, state, worldPerPixel },
     vertexShader: /* glsl */ `
       attribute vec3 offset;
+      attribute float lid; // 1 on top of the block it leaves, 2 on top of the one it reaches
       attribute vec4 info; // row, distance along the bridge, 1 for a plug, 1 for a side wall
       uniform highp sampler2D state;
       uniform float worldPerPixel;
@@ -177,7 +178,10 @@ export function bridgeMaterial(
         // Never thinner than a pixel or so, or far bridges break up.
         float size = info.z > .5 ? max(.055, 1.7 * worldPerPixel) : max(.023, .66 * worldPerPixel);
         if (info.z > .5) vDraw.y = 0.;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position + offset * size, 1.);
+        vec3 p = position + offset * size;
+        // Blocks grow, and whatever is plugged in on top goes up with them.
+        p.y += lid > 1.5 ? vDraw.w : lid > .5 ? vDraw.z : 0.;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }
     `,
     fragmentShader: /* glsl */ `

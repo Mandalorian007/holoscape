@@ -12,6 +12,7 @@ import {
 import type { Point } from '../layout/types.ts';
 import { smooth, type Palette } from './glass.ts';
 import { BRIDGE_TEXELS, bridgeMaterial } from './shaders.ts';
+import { ITEM } from './shapes.ts';
 import type { Stage, StageBridge } from './stage.ts';
 
 /** Keeps a bridge just clear of the glass it lies on. */
@@ -40,14 +41,20 @@ export class Bridges {
     const position: number[] = [];
     const offset: number[] = [];
     const info: number[] = [];
-    const vertex = (p: number[], o: number[], row: number, at: number, plug: number, side: number) => {
+    const lid: number[] = [];
+    const vertex = (p: number[], o: number[], row: number, at: number, plug: number, side: number, on = 0) => {
       position.push(p[0]!, p[1]! + LIFT, p[2]!);
       offset.push(...o);
       info.push(row, at, plug, side);
+      lid.push(on);
     };
 
     this.bridges = [...stage.bridges.values()].map((bridge, row) => {
       const points = bridge.route.points.filter((p, i, all) => !i || Math.hypot(...p.map((v, k) => v - all[i - 1]![k]!)) > 1e-6);
+      const lidOf = (key: string) => (stage.items.get(key)?.to[1] ?? -Infinity) + ITEM.h;
+      const [first, last] = [lidOf(bridge.from), lidOf(bridge.to)];
+      const on = (j: number) =>
+        j < 2 && Math.abs(points[j]![1] - first) < 1e-6 ? 1 : j > points.length - 3 && Math.abs(points[j]![1] - last) < 1e-6 ? 2 : 0;
       let at = 0;
       for (let i = 1; i < points.length; i++) {
         const [a, b] = [points[i - 1]!, points[i]!];
@@ -62,12 +69,12 @@ export class Bridges {
           next > 0 && next < points.length && !upright(i) && (alongX || !upright(next)) ? 1 : 0;
         const ends = [-extend(i - 1), extend(i + 1)] as const;
         const corner = (end: 0 | 1, s: 1 | -1) =>
-          vertex(end ? b : a, u.map((v, k) => v * ends[end] + side[k]! * s), row, at + end * length, 0, 0);
+          vertex(end ? b : a, u.map((v, k) => v * ends[end] + side[k]! * s), row, at + end * length, 0, 0, on(end ? i : i - 1));
         corner(0, 1), corner(1, 1), corner(1, -1);
         corner(0, 1), corner(1, -1), corner(0, -1);
         at += length;
       }
-      const plug = (p: Point, distance: number) => {
+      const plug = (p: Point, distance: number, top: number) => {
         const SIDES = 16;
         for (let k = 0; k < SIDES; k++) {
           const [a, b] = [k, k + 1].map((n) => {
@@ -75,15 +82,15 @@ export class Bridges {
             return [Math.cos(angle), Math.sin(angle)] as const;
           }) as [readonly [number, number], readonly [number, number]];
           const h = 0.4;
-          const put = (x: number, y: number, z: number, wall: number) => vertex(p, [x, y, z], row, distance, 1, wall);
+          const put = (x: number, y: number, z: number, wall: number) => vertex(p, [x, y, z], row, distance, 1, wall, top);
           put(0, h, 0, 0), put(a[0], h, a[1], 0), put(b[0], h, b[1], 0);
           put(a[0], h, a[1], 1), put(a[0], -h, a[1], 1), put(b[0], -h, b[1], 1);
           put(a[0], h, a[1], 1), put(b[0], -h, b[1], 1), put(b[0], h, b[1], 1);
         }
       };
       if (points.length > 1) {
-        plug(points[0]!, 0);
-        plug(points[points.length - 1]!, at * 0.98);
+        plug(points[0]!, 0, on(0));
+        plug(points[points.length - 1]!, at * 0.98, on(points.length - 1));
       }
       return { bridge, length: at };
     });
@@ -91,6 +98,7 @@ export class Bridges {
     const geometry = new BufferGeometry()
       .setAttribute('position', new Float32BufferAttribute(position, 3))
       .setAttribute('offset', new Float32BufferAttribute(offset, 3))
+      .setAttribute('lid', new Float32BufferAttribute(lid, 1))
       .setAttribute('info', new Float32BufferAttribute(info, 4));
     this.meshes[0]!.geometry.dispose();
     for (const m of this.meshes) {
@@ -112,9 +120,10 @@ export class Bridges {
       const color = new Color(look.glow)
         .lerp(palette.of(island ? stage.islands.get(island) : undefined), look.tint)
         .multiplyScalar(look.strength + bridge.hot * 0.6);
+      const rise = (key: string) => (stage.items.get(key)?.tall ?? ITEM.h) - ITEM.h;
       const drawn = bridge.p > 0 ? smooth(bridge.p) * length : -1;
       this.data.set(
-        [color.r, color.g, color.b, bridge.light, drawn, bridge.type === 'event' ? dash : 0, 0, 0],
+        [color.r, color.g, color.b, bridge.light, drawn, bridge.type === 'event' ? dash : 0, rise(bridge.from), rise(bridge.to)],
         row * BRIDGE_TEXELS * 4,
       );
     });

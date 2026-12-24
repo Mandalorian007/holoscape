@@ -63,10 +63,10 @@ describe('lives', () => {
 
     expect(replay.items).toEqual({ 'shop.cart': [[0]], 'shop.orders': [[1]], 'fax.sender': [[1, 3]] });
     expect(replay.steps.map((s) => s.changes)).toEqual([
-      [['shop.cart', 'born', 3, 0]],
-      [['shop.orders', 'born', 2, 0], ['fax.sender', 'born', 5, 0]],
-      [['shop.cart', 'changed', 1, 0]],
-      [['fax.sender', 'gone', 0, 5]],
+      [['shop.cart', 'born', 3, 0, [['app/cart.ts', 3, 0]]]],
+      [['shop.orders', 'born', 2, 0, [['api/orders.ts', 2, 0]]], ['fax.sender', 'born', 5, 0, [['fax/send.ts', 5, 0]]]],
+      [['shop.cart', 'changed', 1, 0, [['app/cart.ts', 1, 0]]]],
+      [['fax.sender', 'gone', 0, 5, [['fax/send.ts', 0, 5]]]],
     ]);
     expect(replay.steps.map((_, i) => captionAt(replay, i))).toEqual(['New domain: Shop, with Cart', 'New domain: Fax, with Sender', undefined, 'Gone: Fax']);
     expect(replay.steps.map((_, i) => activityAt(replay, i))).toEqual(['New: Cart', 'New: Orders and Sender', 'Shop, Cart +1 −0', 'Gone: Sender']);
@@ -79,7 +79,7 @@ describe('lives', () => {
     r.commit('move', { 'lib/basket.ts': null, 'app/cart.ts': lines(12) });
     const { replay } = r.build(SHOP);
     expect(replay.items['shop.cart']).toEqual([[0]]);
-    expect(replay.steps[2]!.changes).toEqual([['shop.cart', 'changed', 1, 0]]);
+    expect(replay.steps[2]!.changes).toEqual([['shop.cart', 'changed', 1, 0, [['app/cart.ts', 1, 0]]]]);
     expect(stateAt(replay, 2).items.get('shop.cart')).toMatchObject({ lines: 12, touched: 3 });
   });
 
@@ -116,7 +116,7 @@ describe('lives', () => {
     r.git('merge', '-q', '--no-ff', '-m', 'merge side', 'side');
     const { replay } = r.build(SHOP);
     expect(replay.steps.map((s) => s.subject)).toEqual(['cart', 'meanwhile', 'merge side']);
-    expect(replay.steps[2]!.changes).toEqual([['shop.orders', 'born', 5, 0]]);
+    expect(replay.steps[2]!.changes).toEqual([['shop.orders', 'born', 5, 0, [['api/orders.ts', 5, 0]]]]);
   });
 
   test('a definition in a shared file is its own part', () => {
@@ -127,7 +127,7 @@ describe('lives', () => {
     r.commit('email', { 'schema.ts': `export default {\n${table('users', 'name', 'email')}${table('orders', 'sum')}};\n` });
     const { replay, report } = r.build('data\n  db  people  schema.ts#users\n  db  sales  schema.ts#orders');
     expect(replay.items).toEqual({ 'data.people': [[0]], 'data.sales': [[1]] });
-    expect(replay.steps[2]!.changes).toEqual([['data.people', 'changed', 1, 0]]);
+    expect(replay.steps[2]!.changes).toEqual([['data.people', 'changed', 1, 0, [['schema.ts', 1, 0]]]]);
     expect(report.missed).toEqual([]);
   });
 
@@ -137,8 +137,17 @@ describe('lives', () => {
     r.commit('new cart', { 'old/cart.ts': null, 'app/cart.ts': lines(9, 'b') });
     const { replay, report } = r.build(SHOP, 'shop\n  page  cart  old/*');
     expect(replay.items['shop.cart']).toEqual([[0]]);
-    expect(replay.steps[1]!.changes).toEqual([['shop.cart', 'changed', 9, 3]]);
+    expect(replay.steps[1]!.changes).toEqual([['shop.cart', 'changed', 9, 3, [['app/cart.ts', 9, 0], ['old/cart.ts', 0, 3]]]]);
     expect(report.problems).toEqual([]);
+  });
+
+  test('a lock file adds no lines to its item', () => {
+    const r = repo();
+    r.commit('bot', { 'bot/index.ts': lines(3), 'bot/package-lock.json': lines(900) });
+    r.commit('update', { 'bot/package-lock.json': lines(950) });
+    const { replay } = r.build('bot\n  live  bot  bot/*');
+    expect(stateAt(replay, 1).items.get('bot.bot')).toMatchObject({ lines: 3 });
+    expect(replay.steps[1]!.changes).toEqual([['bot.bot', 'changed', 0, 0, [['bot/package-lock.json', 0, 0]]]]);
   });
 
   test('a file no item covers is counted and listed', () => {

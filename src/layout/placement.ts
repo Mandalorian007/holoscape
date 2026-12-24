@@ -18,11 +18,11 @@ type Spot = { row: number; col: number };
 
 const COST = { rowApart: 1, columnApart: 1.2, upward: 3, sameRow: 5, passing: 1, newEdge: 2, spread: 0.1 };
 /** Screen width ÷ height to aim for: between a laptop pane and a phone. */
-const SHAPE = 1;
+export const SHAPE = 1;
 const WIDEST = 6;
 
 /** Gives every domain, outside service and item a place. Whatever has a valid one keeps it. */
-export function place(state: State, atlas: Atlas): void {
+export function place(state: State, atlas: Atlas, shape = SHAPE): void {
   const nodes: Node[] = [
     ...atlas.domains.map((d) => ({ id: d.id, items: d.items.map((i) => i.key) })),
     ...atlas.outside.map((o) => ({ id: o.key, items: [] })),
@@ -30,7 +30,7 @@ export function place(state: State, atlas: Atlas): void {
   const flows = flowsOf(atlas);
   retire(state, nodes);
 
-  if (!state.plots.size) placeAll(state, nodes, flows);
+  if (!state.plots.size) placeAll(state, nodes, flows, shape);
   for (const { id } of nodes) if (!state.plots.has(id)) restore(state, id) || addIsland(state, id, flows);
   const paved = pavedSlots(state);
   for (const node of nodes) placeItems(state, node, paved);
@@ -262,7 +262,7 @@ function flowCost(at: ReadonlyMap<string, Point>, flows: Flow[]): number {
   return sum;
 }
 
-function placeAll(state: State, nodes: Node[], flows: Flow[]): void {
+function placeAll(state: State, nodes: Node[], flows: Flow[], target: number): void {
   state.rows.clear();
   if (!nodes.length) return void state.rows.set(0, { cap: 1 + SPARE, shift: 0 });
   const layers = layersOf(nodes, flows);
@@ -278,7 +278,7 @@ function placeAll(state: State, nodes: Node[], flows: Flow[]): void {
     const widest = Math.max(...rows.map((r) => r.length));
     const depth = rows.reduce((sum, row) => sum + depthOf(capOf(row)) + STREET_Z, 0) * LANE;
     const shape = (widest * PITCH * LANE) / (depth * 0.65 + rows.length * DROP * 0.75);
-    return flowCost(at, flows) * (1 + 0.6 * Math.abs(Math.log(shape / SHAPE))) + 0.8 * rows.length * widest;
+    return flowCost(at, flows) * (1 + 0.6 * Math.abs(Math.log(shape / target))) + 0.8 * rows.length * widest;
   });
   rows.forEach((row, y) => state.rows.set(y, { cap: capOf(row), shift: at.get(row[0]!)!.x % 1 ? 1 : 0 }));
   // Colors are handed out in file order, so the first eight domains never share one.
