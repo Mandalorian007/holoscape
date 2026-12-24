@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { defaultHome } from './library.ts';
 import type { About } from '../replay/types.ts';
-import { watchRepo, type Watcher } from './watch.ts';
+import { followRepo, type Follower } from './live.ts';
 
 export interface ServeOptions {
   /** Any free port when left out or 0. */
@@ -72,7 +72,7 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
 
   // A repo is watched while someone looks at it, once for all who do.
   interface Watched {
-    watcher: Watcher;
+    follower: Follower;
     visitors: Set<ServerResponse>;
     trouble?: string;
     leaving?: NodeJS.Timeout;
@@ -84,21 +84,21 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
 
   function follow(name: string, repo: string, visitor: ServerResponse): void {
     visitor.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-    const lockIn = (file: string) => (JSON.parse(fresh(join(home, name, file)).plain.toString()) as { lock: unknown }).lock;
-    const { title, grows } = JSON.parse(fresh(join(home, name, 'about.json')).plain.toString()) as About;
-    tell([visitor], 'hello', { title, locks: { wide: lockIn('replay.json'), tall: lockIn('tall.json') } });
+    tell([visitor], 'hello', JSON.parse(fresh(join(home, name, 'about.json')).plain.toString()) as About);
     let entry: Watched | undefined = watched.get(name);
     if (!entry) {
       const visitors = new Set<ServerResponse>();
       const made: Watched = {
         visitors,
-        watcher: watchRepo(repo, {
-          map: join(home, name, `${name}.atlas`),
-          ...(grows && { grow: true }),
+        follower: followRepo(repo, {
+          home,
+          name,
+          say: (words) => console.log(`${name}: ${words}`),
           onChange: (live) => {
             delete made.trouble;
             tell(visitors, 'live', live);
           },
+          onHistory: (about) => tell(visitors, 'history', about),
           onError: ({ message }) => {
             console.error(message);
             made.trouble = 'The repo could not be read. Trying again.';
@@ -108,10 +108,10 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
       };
       watched.set(name, (entry = made));
     }
-    const { visitors, watcher } = entry;
+    const { visitors, follower } = entry;
     clearTimeout(entry.leaving);
     visitors.add(visitor);
-    const latest = watcher.latest();
+    const latest = follower.latest();
     // The clock is that of this moment, or a quiet repo would look as if time stood still.
     if (latest) tell([visitor], 'live', { ...latest, now: Date.now() });
     if (entry.trouble) tell([visitor], 'trouble', entry.trouble);
@@ -122,7 +122,7 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
       if (visitors.size) return;
       clearTimeout(entry.leaving);
       entry.leaving = setTimeout(() => {
-        watcher.close();
+        follower.close();
         watched.delete(name);
       }, 10_000);
       entry.leaving.unref();
@@ -185,9 +185,9 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
   });
 
   server.on('close', () => {
-    for (const { watcher, leaving } of watched.values()) {
+    for (const { follower, leaving } of watched.values()) {
       clearTimeout(leaving);
-      watcher.close();
+      follower.close();
     }
     watched.clear();
   });

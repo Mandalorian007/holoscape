@@ -14,10 +14,10 @@ export const STALE = 86_400_000;
 const REST = { uncommitted: 0.45, committed: 0.2, stale: 0.1 };
 
 export interface LiveOptions {
-  /** Where things already are, such as the `lock` of the repo's replay. */
-  lock?: Lock;
-  /** Width ÷ height of the screen, when there is no lock. */
+  /** Width ÷ height of the screen. */
   shape?: number;
+  /** Where things already are. Not needed when the work comes with places. */
+  lock?: Lock;
 }
 
 export interface LivePicture {
@@ -28,14 +28,23 @@ export interface LivePicture {
 }
 
 /**
- * Turns the work in a repo into pictures. Keeps places between calls: parts come and go, and nothing else moves.
+ * Turns the work in a repo into pictures. Keeps places between calls: parts come and go, and nothing else moves until the map is put in order.
  * `now` is the time on the clock of the machine that holds the repo; the picture fades with it. `lane` shows one worktree alone.
  */
 export function livePictures({ lock, shape }: LiveOptions = {}): (live: Live, now?: number, lane?: string, most?: number) => LivePicture {
   let drawn = '';
+  let places: string | undefined;
   let scene: Scene = { islands: [], items: [], bridges: [], causeways: [] };
   return (live, now = live.now, lane, most = 5) => {
     const signature = JSON.stringify(live.atlas);
+    let renamed: Record<string, string> | undefined;
+    if (live.places && live.places.id !== places) {
+      // The map was put in order, or this is the first picture.
+      if (places !== undefined && live.places.before === places) renamed = live.places.renamed;
+      if (places !== undefined || !lock) lock = (shape ?? 1) < 1 ? live.places.tall : live.places.wide;
+      places = live.places.id;
+      drawn = '';
+    }
     if (signature !== drawn) {
       ({ scene, lock } = layout(live.atlas, lock, shape));
       drawn = signature;
@@ -66,6 +75,7 @@ export function livePictures({ lock, shape }: LiveOptions = {}): (live: Live, no
     return {
       update: {
         atlas: live.atlas,
+        ...(renamed && { renamed }),
         scene,
         activity,
         sizes: new Map(Object.entries(live.lines).map(([key, n]) => [key, Math.sqrt(n / largest)])),

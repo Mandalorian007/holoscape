@@ -1,8 +1,8 @@
 import { parseAtlas } from '../atlas/parse.ts';
-import type { Atlas, Domain, Item } from '../atlas/types.ts';
-import { domainFor } from '../grow/settle.ts';
+import type { Atlas, Domain, Item, Kind } from '../atlas/types.ts';
+import { flat, rulesFor, settle as place, type Ground } from '../grow/settle.ts';
 import { definition, isCode, ownerOf, rulesOf, type Rule } from '../history/paths.ts';
-import type { Lane, Live, LiveFile } from './types.ts';
+import type { Lane, Live, LiveFile, Places } from './types.ts';
 
 export interface RawLane extends Omit<Lane, 'files'> {
   files: (Omit<LiveFile, 'items'> & { from?: string })[];
@@ -20,8 +20,11 @@ export interface Raw {
   /** Text of a file on the main branch. */
   read: (path: string) => string | undefined;
   lanes: RawLane[];
-  /** Gives new work that is near no domain one of its own, named after its folder. */
-  grow?: boolean;
+  /** Set for a map that grows by itself, to the name of the project. New work gets the place it will have once it is committed. */
+  grows?: string;
+  /** Where the main branch is. */
+  main: Live['main'];
+  places?: Places;
 }
 
 /** Holds work that is near no domain in particular. */
@@ -32,8 +35,9 @@ const MOST_LOOSE = 12;
 const NEAR = 0.6;
 
 /** Puts work on the map. No model, no guessing about code: a path either matches a line or it does not. */
-export function assembleLive({ now, atlas: text, files: base, read, lanes, grow = false }: Raw): Live {
+export function assembleLive({ now, atlas: text, files: base, read, lanes, grows, main: tip, places }: Raw): Live {
   const main = parseAtlas(text).atlas;
+  if (grows !== undefined) catchUp(main, base, grows);
   const mainRules = rulesOf(itemsOf(main));
   const maps = lanes.map((lane) => (lane.atlas === undefined || lane.atlas === text ? main : parseAtlas(lane.atlas).atlas));
   const atlas = merge([main, ...maps]);
@@ -65,6 +69,9 @@ export function assembleLive({ now, atlas: text, files: base, read, lanes, grow 
         .map(({ from, ...file }): LiveFile => {
           const { path, status, added, removed } = file;
           const { keys, shared } = partsIn(rules, path, () => [read(from ?? path), status === 'D' ? undefined : readHere(path)]);
+          // A file that moved stays with its part, unless its new place says otherwise.
+          const old = grows !== undefined && !keys.length && from ? ownerOf(rules, from) : undefined;
+          if (old) keys.push(old);
           for (const key of keys) {
             count(key, added - removed);
             if (status !== 'D') alive.add(key);
@@ -78,18 +85,64 @@ export function assembleLive({ now, atlas: text, files: base, read, lanes, grow 
     };
   });
 
-  const loose = settle(homeless, mapped, atlas, grow);
+  const loose = grows === undefined ? settle(homeless, mapped, atlas) : growInto(atlas, homeless, mapped, base, grows);
   for (const { file } of homeless) for (const key of file.items) count(key, file.added - file.removed);
   const known = itemsOf(atlas).map((i) => i.key);
   return {
     version: 1,
     now,
+    main: tip,
+    ...(places && { places }),
+    ...(grows !== undefined && { grows: true as const }),
     atlas,
     loose,
     planned: known.filter((key) => !alive.has(key) && !(key in loose)),
     lines: Object.fromEntries(known.map((key) => [key, Math.max(0, lines.get(key) ?? 0)])),
     lanes: placed,
   };
+}
+
+const groundOf = (atlas: Atlas): Ground[] => atlas.domains.map((d) => ({ id: d.id, parts: d.items.map(({ id, kind, paths }) => ({ id, kind: kind as Kind, paths: [...paths] })) }));
+
+/** Brings the domains of an atlas in line with the ground, and gives the new parts. */
+function redraw(atlas: Atlas, map: Ground[]): Item[] {
+  const known = new Map(itemsOf(atlas).map((i) => [i.key, i]));
+  const added: Item[] = [];
+  atlas.domains = map.map((d) => ({
+    id: d.id,
+    items: d.parts.map(({ id, kind, paths }) => {
+      const old = known.get(`${d.id}.${id}`);
+      const item: Item = { ...old, key: `${d.id}.${id}`, domain: d.id, id, kind, paths };
+      if (!old) added.push(item);
+      return item;
+    }),
+  }));
+  return added;
+}
+
+/** Places code that is on the main branch already and not on the map yet, such as what landed a moment ago. */
+function catchUp(atlas: Atlas, base: ReadonlyMap<string, number>, start: string): void {
+  const rules = rulesOf(itemsOf(atlas));
+  const code = [...base.keys()].filter(isCode);
+  const owners = new Map(code.map((path) => [path, ownerOf(rules, path)]));
+  const homeless = code.filter((path) => !owners.get(path));
+  const map = groundOf(atlas);
+  if (homeless.length && place(map, homeless, new Map([...owners].filter((e): e is [string, string] => !!e[1])), flat(code) ? start : undefined)) redraw(atlas, map);
+}
+
+/** Places new work the way the map will once it is committed, so that nothing moves or changes its name then. */
+function growInto(atlas: Atlas, homeless: { file: LiveFile; path: string }[], mapped: ReadonlyMap<string, string>, base: ReadonlyMap<string, number>, start: string): Record<string, string> {
+  const paths = homeless.filter(({ file }) => file.status !== 'D').map(({ path }) => path);
+  if (!paths.length) return {};
+  const map = groundOf(atlas);
+  place(map, [...new Set(paths)], mapped, flat([...new Set([...[...base.keys()].filter(isCode), ...paths])]) ? start : undefined);
+  const added = redraw(atlas, map);
+  const rules = rulesFor(map);
+  for (const { file, path } of homeless) {
+    const key = ownerOf(rules, path);
+    if (key) file.items = [key];
+  }
+  return Object.fromEntries(added.map((i) => [i.key, i.paths[0]!]));
 }
 
 const itemsOf = (atlas: Atlas): Item[] => atlas.domains.flatMap((d) => d.items);
@@ -129,7 +182,7 @@ function merge(maps: Atlas[]): Atlas {
  * Gives code that no line covers a part of its own, so that it is seen. The part is the highest folder with
  * nothing mapped in it, or else the file itself, on the island that most of its surroundings belong to.
  */
-function settle(homeless: { file: LiveFile; path: string }[], mapped: ReadonlyMap<string, string>, atlas: Atlas, grow: boolean): Record<string, string> {
+function settle(homeless: { file: LiveFile; path: string }[], mapped: ReadonlyMap<string, string>, atlas: Atlas): Record<string, string> {
   const around = new Map<string, Map<string, number>>();
   for (const [path, key] of mapped) {
     const domain = key.split('.')[0]!;
@@ -151,7 +204,7 @@ function settle(homeless: { file: LiveFile; path: string }[], mapped: ReadonlyMa
     const cut = group.lastIndexOf('/');
     const counts = [...(around.get(group.slice(0, Math.max(0, cut))) ?? [])].sort((a, b) => b[1] - a[1]);
     const total = counts.reduce((sum, [, n]) => sum + n, 0);
-    const home = counts[0] && counts[0][1] >= total * NEAR ? counts[0][0] : ((grow && domainFor(files[0]!.path)) || UNMAPPED);
+    const home = counts[0] && counts[0][1] >= total * NEAR ? counts[0][0] : UNMAPPED;
     let domain = atlas.domains.find((d) => d.id === home);
     if (!domain) atlas.domains.push((domain = { id: home, items: [] }));
     const name = group.slice(cut + 1).replace(/\.\w+$/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'new';

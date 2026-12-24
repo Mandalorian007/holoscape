@@ -56,10 +56,12 @@ export const options: AddOptions = { home: '.' };
   run('git', ['init', '-q', '-b', 'main'], repo);
   run('git', ['add', '.'], repo);
   run('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Start'], repo);
+  const grown = run(holoscape, ['add', repo, '--no-ai', `--home=${join(away, 'grown')}`]);
+  expect('a map grows by itself', grown.includes('my-shop: 1 steps, 2 domains, 100% of code changes placed'));
   const said = run(holoscape, ['add', repo, `--map=${join(away, 'shop.atlas')}`, `--home=${join(away, 'home')}`]);
-  expect('a repo is added without a model', said.includes('Shop: 1 steps, 1 domains, 100% of code changes placed'));
+  expect('a map someone wrote is used', said.includes('Shop: 1 steps, 1 domains, 100% of code changes placed'));
 
-  opened = spawn(holoscape, ['open', '--port=0', `--home=${join(away, 'home')}`], { stdio: ['ignore', 'pipe', 'inherit'] });
+  opened = spawn(holoscape, ['open', '--port=0', `--home=${join(away, 'grown')}`], { stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((done, fail) => {
     opened.stdout.once('data', (d) => done(d.toString().trim()));
     opened.once('exit', () => fail(new Error('holoscape open stopped')));
@@ -87,8 +89,12 @@ export const options: AddOptions = { home: '.' };
   await page.locator('.lane').waitFor({ timeout: 30_000 });
   put('my-shop/app/new.ts', 'export {};\n');
   await page.getByRole('button', { name: 'app/new.ts' }).waitFor({ timeout: 15_000 });
+  // And once it is committed, the replay follows, in a thread of its own.
+  run('git', ['add', '.'], repo);
+  run('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'New'], repo);
+  await page.waitForFunction(async () => (await (await fetch('replays.json')).json())[0].steps === 2, undefined, { timeout: 30_000, polling: 500 });
   await page.close();
-  expect('uncommitted work shows up live', true);
+  expect('uncommitted work shows up live, and the replay follows the commits', true);
 
   // Another site shows a map, while it is developed and once it is built.
   put('index.html', '<!doctype html><title>Host</title><div id="map" style="width:800px;height:500px"></div><script type="module" src="/main.js"></script>');

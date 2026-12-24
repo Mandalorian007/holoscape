@@ -6,7 +6,7 @@ import type { Source, Tree } from '../history/imports.ts';
 import { isCode, ownerOf } from '../history/paths.ts';
 import type { FileChange, ItemChange, Step } from '../replay/types.ts';
 import { bridge } from './links.ts';
-import { follow, rulesFor, settle, type Ground } from './settle.ts';
+import { flat, follow, rulesFor, settle, type Ground } from './settle.ts';
 
 /** What the one who names things gets to see: the repo as it was at that moment, and nothing of what came later. */
 export interface Ask {
@@ -23,17 +23,29 @@ export interface Ask {
   uses: ReadonlyMap<string, number>;
   /** Subjects of the commits since the last time. */
   subjects: string[];
+  /** What the project was called the last time. */
+  title?: string;
 }
 
 export interface Named {
   map: Ground[];
   /** The bridges worth drawing. The code may not show all of them, such as one over a network. */
   links: Link[];
+  /** Name of the project and what it is, as `Shop: sells things`. */
+  title?: string;
 }
 
 export interface GrowOptions {
-  /** Names and groups the map. Gives nothing when there is nothing to improve. Without it, folders are all the map knows. */
-  name?: (ask: Ask) => Promise<Named | undefined>;
+  /**
+   * Names and groups the map. Gives nothing when there is nothing to improve, and `later` when it could not look:
+   * then everything it would have been asked about waits for the next pause. Without it, folders are all the map knows.
+   * `quiet` is false when history now says that there was no pause here, and only `known` brought the question up.
+   */
+  name?: (ask: Ask, quiet: boolean) => Promise<Named | 'later' | undefined>;
+  /** Whether the map was put in order at a moment before. It stays so, even if older commits were merged in since then. */
+  known?: (after: number, date: string) => boolean;
+  /** Name for the first domain of a project whose code lies in no folder that says anything. */
+  start?: string;
   /** The moment up to which history is known. The date of the last commit when left out. */
   until?: string;
 }
@@ -52,7 +64,9 @@ export interface Grown {
   /** Changes to code, and how many of them had a part to go to right away. */
   code: { touches: number; placed: number };
   map: Ground[];
-  known: Link[];
+  title?: string;
+  /** When the map is worth another look if no commit comes before, ISO 8601. Left out when it is in order. */
+  next?: string;
 }
 
 /** Minutes without a commit that count as a pause in the work. */
@@ -67,7 +81,7 @@ const GROWTH = 0.35;
 const UNNAMED = 3;
 
 /** Lets a map grow with the history, step by step, as it would have next to the work itself. */
-export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>, { name, until }: GrowOptions = {}): Promise<Grown> {
+export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>, { name, known: done = () => false, until, start = 'project' }: GrowOptions = {}): Promise<Grown> {
   let map: Ground[] = [];
   let known: Link[] = [];
   const files = new Map<string, { blob: string; lines: number }>();
@@ -81,6 +95,8 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
   let passed = new Set<string>();
   let last = { files: 0, step: -1 };
   let subjects: string[] = [];
+  let title: string | undefined;
+  let next: string | undefined;
 
   const read = (path: string) => blobs.get(files.get(path)?.blob ?? '');
   const reown = () => {
@@ -142,7 +158,7 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
     let changed = follow(map, moves);
     let rules = rulesFor(map);
     const homeless = commit.files.filter((f) => f.status !== 'D' && isCode(f.path) && !ownerOf(rules, f.path)).map((f) => f.path);
-    if (homeless.length) changed = settle(map, homeless, mapped()) || changed;
+    if (homeless.length) changed = settle(map, homeless, mapped(), flat(codeFiles()) ? start : undefined) || changed;
     if (changed) reown();
     else for (const { path, status } of commit.files) if (status !== 'D') owners.set(path, ownerOf(rules, path));
 
@@ -184,13 +200,16 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
 
     // While the work rests, the map may be put in order.
     if (!name) continue;
-    const next = commits[at + 1]?.date ?? until ?? commit.date;
-    const pause = (Date.parse(next) - Date.parse(commit.date)) / 60_000;
-    if (pause < QUIET) continue;
     const now = codeFiles().length;
     const fresh = map.flatMap((d) => d.parts).filter((p) => p.fresh).length;
-    if (now < ENOUGH || !(last.step < 0 || now - last.files >= GROWTH * last.files || fresh >= (pause >= REST ? 1 : UNNAMED))) continue;
-    const date = new Date(Date.parse(commit.date) + QUIET * 60_000).toISOString();
+    /** Minutes of quiet after which the map is worth a look. */
+    const patience = now < ENOUGH ? Infinity : last.step < 0 || now - last.files >= GROWTH * last.files || fresh >= UNNAMED ? QUIET : fresh ? REST : Infinity;
+    const quiet = (minutes: number) => new Date(Date.parse(commit.date) + minutes * 60_000).toISOString();
+    next = patience < Infinity ? quiet(patience) : undefined;
+    const then = commits[at + 1]?.date ?? until ?? commit.date;
+    const date = quiet(QUIET);
+    const rests = (Date.parse(then) - Date.parse(commit.date)) / 60_000 >= patience;
+    if (!rests && !(next && done(at + 1, date))) continue;
     const named = await name({
       after: at + 1,
       date,
@@ -200,18 +219,22 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
       read,
       uses: flows(),
       subjects,
-    });
+      ...(title && { title }),
+    }, rests);
+    if (named === 'later') continue;
+    next = undefined;
     last = { files: now, step: steps.length };
     subjects = [];
     for (const part of map.flatMap((d) => d.parts)) delete part.fresh;
     if (!named) continue;
 
+    title = named.title ?? title;
     const old = mapped();
     map = structuredClone(named.map);
     reown();
     // Whatever it left out keeps a place all the same.
     const lost = codeFiles().filter((path) => !owners.get(path));
-    if (lost.length && settle(map, lost, mapped())) reown();
+    if (lost.length && settle(map, lost, mapped(), flat(codeFiles()) ? start : undefined)) reown();
     const renamed = sameParts(old, mapped());
     const shown = flows();
     known = named.links.filter((l) => !shown.has(l.key));
@@ -225,7 +248,7 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
     }
     steps.push({ hash: '', date, subject: 'The map put itself in order while the work was quiet', changes: [], tidy: { renamed, lines } });
   }
-  return { steps, moments, code, map, known };
+  return { steps, moments, code, map, ...(title && { title }), ...(next && { next }) };
 }
 
 /** Finds each part and domain of a new map on the old one, by the files they share. Only names on both sides, each used once. */

@@ -322,8 +322,8 @@ test('a map can be given, and two repos with one name do not mix', () => {
   const add = (dir: string, ...more: string[]) =>
     spawnSync(process.execPath, [join(import.meta.dirname, '../cli.ts'), 'add', dir, `--home=${home}`, ...more], { env: { ...process.env, PATH: bin }, encoding: 'utf8' });
   expect(add(one.dir, `--map=${map}`, '--name=shop').status).toBe(0);
-  // Without a map a model is needed, and there is none.
-  expect(add(two.dir, '--name=other')).toMatchObject({ status: 1, stderr: expect.stringContaining('--map') });
+  // Without a map it grows by itself, by folder if Claude Code is not there. So small a repo needs no names yet.
+  expect(add(two.dir, '--name=other')).toMatchObject({ status: 0, stderr: '' });
   const twin = join(two.dir, 'shop');
   execFileSync('git', ['clone', '-q', two.dir, twin]);
   expect(add(twin, `--map=${map}`)).toMatchObject({ status: 1, stderr: expect.stringContaining('already has a "shop"') });

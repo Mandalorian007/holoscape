@@ -1,5 +1,4 @@
 import './page.css';
-import type { Lock } from '../../layout/index.ts';
 import { livePictures, type Live } from '../../live/index.ts';
 import { STALE } from '../../live/picture.ts';
 import { mount } from '../../view/index.ts';
@@ -89,11 +88,11 @@ for (const part of [picture, legend, details]) covering.observe(part);
 find<HTMLAnchorElement>('#replay').href = `player.html?repo=${encodeURIComponent(repo)}`;
 const feed = new EventSource(`live/${encodeURIComponent(repo)}`);
 feed.addEventListener('hello', ({ data }) => {
-  const { title, locks } = JSON.parse(data) as { title: string; locks: { wide: Lock; tall: Lock } };
+  const { title } = JSON.parse(data) as { title: string };
   find('#home span').textContent = title;
   document.title = `${title}, live · Holoscape`;
   // After a break the map stays as it is on this screen.
-  pictures ??= livePictures({ lock: innerHeight > innerWidth ? locks.tall : locks.wide });
+  pictures ??= livePictures({ shape: innerWidth / innerHeight });
   connected = true;
   show();
 });

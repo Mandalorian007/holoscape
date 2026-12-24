@@ -132,7 +132,8 @@ export class Work {
     const nodes = [head];
 
     const path = live.loose[key];
-    if (path !== undefined && item) {
+    if (path !== undefined && live.grows) nodes.push(make('p', '', 'New. It is only in open work so far, and gets its place on the map with the commit.'));
+    else if (path !== undefined && item) {
       nodes.push(make('p', '', 'Not on the map yet. To keep it, add a line like this under its domain, with the kind that fits:'), make('code', '', `page ${item.id}  ${path}`));
     }
     if (live.planned.includes(key) && item?.kind !== 'outside') nodes.push(make('p', '', 'On the map, with no code yet.'));
