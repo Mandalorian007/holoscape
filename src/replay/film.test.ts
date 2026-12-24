@@ -45,12 +45,3 @@ test('the camera is only ever asked for more, until an island goes for good, and
     }
   }
 });
-
-test('the opening starts on the first island and takes in its neighbors one by one', () => {
-  const shop = replay.scene.islands.find((i) => i.id === 'shop')!;
-  expect(film.opening).toBe(0);
-  const counts = [0, 0.3, 0.6, 0.99, 1].map((reveal) => frameAt(film, 1, reveal).length);
-  expect(frameAt(film, 1, 0)).toMatchObject([{ x: shop.x, z: shop.z }]);
-  expect(counts).toEqual(counts.toSorted((a, b) => a - b));
-  expect(counts.at(-1)).toBe(2);
-});

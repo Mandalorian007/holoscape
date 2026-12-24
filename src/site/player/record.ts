@@ -3,7 +3,7 @@ import { stateAt, stepAt, type ReplayState } from '../../replay/index.ts';
 import { filmTheme as theme, mount } from '../../view/index.ts';
 import { Chart } from './chart.ts';
 import { notesDuring } from './edits.ts';
-import { dayOf, frameAt, lengthOf, pictureOf, revealAt, type Film } from '../../replay/film.ts';
+import { dayOf, frameAt, lengthOf, pictureOf, type Film } from '../../replay/film.ts';
 import { paint, shorten } from './paint.ts';
 import { BUILD, LEGEND, NOTES, READ } from './timing.ts';
 
@@ -52,11 +52,10 @@ export async function record(film: Film, { speed, legend, signal, progress }: Re
   set.setAttribute('aria-hidden', 'true');
   const picture = document.createElement('div');
   picture.style.cssText = `position:absolute;left:0;top:${PICTURE.top}px;width:${W}px;height:${PICTURE.height}px`;
-  const key = legend.cloneNode(true) as HTMLDetailsElement;
+  const key = legend.cloneNode(true) as HTMLElement;
   key.removeAttribute('id');
-  key.open = true;
-  key.style.cssText = `display:block;left:${SIDE}px;top:${PICTURE.top}px;width:350px;max-width:none`;
-  key.querySelector('summary')!.style.listStyle = 'none';
+  key.hidden = false;
+  key.style.cssText = `position:absolute;left:${SIDE}px;bottom:${H - PICTURE.top - PICTURE.height}px;width:${W - 2 * SIDE}px`;
   const bars = document.createElement('canvas');
   bars.style.cssText = `position:absolute;left:${SIDE}px;top:${CHART.top}px;width:${W - 2 * SIDE}px;height:${CHART.height}px;font-family:${FONT}`;
   set.append(picture, key, bars);
@@ -68,9 +67,8 @@ export async function record(film: Film, { speed, legend, signal, progress }: Re
     await Promise.all([...key.querySelectorAll('img')].map((image) => image.decode()));
     const chart = new Chart(bars, film, RATIO);
     chart.resize();
-    const corner = { w: key.offsetLeft + key.offsetWidth, h: key.offsetHeight };
     const free = { top: NOTES, right: 0, bottom: 0 };
-    view.cover({ ...free, corner });
+    view.cover({ ...free, bottom: key.offsetHeight });
 
     const sheet = document.createElement('canvas');
     Object.assign(sheet, size);
@@ -90,8 +88,8 @@ export async function record(film: Film, { speed, legend, signal, progress }: Re
       const time = Math.min(seconds, (i / RATE) * speed);
       const over = time >= seconds;
       const { step } = stepAt(film.pace, time);
-      const frame = frameAt(film, step, revealAt(film, time));
-      const now = `${step} ${frame.length} ${over}`;
+      const frame = frameAt(film, step);
+      const now = `${step} ${over}`;
       if (now !== shown) {
         const before = state?.step;
         if (state?.step !== step) state = stateAt(film.replay, step);
@@ -112,7 +110,14 @@ export async function record(film: Film, { speed, legend, signal, progress }: Re
       context.drawImage(canvas, 0, PICTURE.top, W, PICTURE.height);
       const origin = set.getBoundingClientRect();
       for (const tag of overlay.children) paint(context, tag as HTMLElement, origin);
-      if (key.isConnected) paint(context, key, origin);
+      if (key.isConnected) {
+        // Like the bar on the page, it is never drawn over the map, not even while the map is on the move.
+        context.globalAlpha = Number(key.style.opacity);
+        context.fillStyle = theme.background;
+        context.fillRect(0, PICTURE.top + PICTURE.height - key.offsetHeight, W, key.offsetHeight);
+        context.globalAlpha = 1;
+        paint(context, key, origin);
+      }
       drawWords(context, words(step, time));
       for (const { step: at, colors } of film.marks) {
         const middle = SIDE + (starts[at]! / seconds) * (W - 2 * SIDE);

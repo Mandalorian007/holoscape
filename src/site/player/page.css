@@ -1,3 +1,5 @@
+@import '../map/map.css';
+
 * {
   box-sizing: border-box;
 }
@@ -89,71 +91,11 @@ time {
 .off {
   opacity: 0;
 }
-main {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-}
-#picture {
-  position: absolute;
-  inset: 0;
-}
-.legend {
-  /* The map slants, which leaves this corner empty. */
-  position: absolute;
-  left: 20px;
-  top: 4px;
-  width: 372px;
-  border: 1px solid #1d3247;
-  border-radius: 10px;
-  background: #0a121ddd;
-  font-size: 12px;
-  line-height: 15px;
-}
-/* The details name the kind, and the picked domain needs the room. */
-main:has(#details:not([hidden])) .legend {
-  display: none;
-}
-.legend:is(details):not([open]) {
-  width: auto;
-}
-.legend summary {
-  padding: 8px 12px;
-  color: #d7e6f5;
-  font-weight: 600;
-  cursor: pointer;
-}
-.legend ul {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 0 8px;
-  margin: 0;
-  padding: 0 12px 0 8px;
-  list-style: none;
-}
-.legend li {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.legend b {
-  display: block;
-  color: #fff;
-}
-.legend span,
-.legend p {
-  color: #9db6cc;
-}
-.legend p {
-  margin: 4px 12px 10px;
-}
 #details {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  grid-area: details;
+  position: relative;
   width: 360px;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0 20px 12px 16px;
@@ -161,6 +103,9 @@ main:has(#details:not([hidden])) .legend {
   background: #0a121d;
   font-size: 13px;
   line-height: 18px;
+}
+#details[hidden] {
+  display: none;
 }
 #details header {
   display: grid;
@@ -241,13 +186,14 @@ main:has(#details:not([hidden])) .legend {
   color: #ff9d8a;
 }
 #saving {
-  position: absolute;
-  left: 20px;
-  bottom: 12px;
+  grid-area: saving;
+  position: relative;
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 12px;
   max-width: calc(100% - 40px);
+  margin: 0 20px 6px;
   padding: 6px 6px 6px 16px;
   border: 1px solid #2b4763;
   border-radius: 24px;
@@ -386,23 +332,13 @@ canvas#chart {
   padding: 24px;
 }
 @media (max-width: 759px) {
-  .legend {
-    left: 8px;
-    width: auto;
-    max-width: calc(100% - 16px);
-  }
-  .legend summary {
-    padding: 12px;
-  }
   #saving {
-    left: 8px;
     max-width: calc(100% - 16px);
+    margin-inline: 8px;
   }
   #details {
-    top: auto;
-    left: 0;
     width: auto;
-    height: 42%;
+    height: 42dvh;
     border-top: 1px solid #1d3247;
     border-left: 0;
   }
@@ -475,5 +411,13 @@ canvas#chart {
   }
   #scrubber {
     height: 44px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #details {
+    width: min(300px, 42vw);
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid #1d3247;
   }
 }

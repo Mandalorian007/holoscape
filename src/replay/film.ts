@@ -1,9 +1,8 @@
 import { captionAt, frameOf, pace, renamesBetween, stateAt, type Pace, type Replay, type ReplayState, type Span } from './index.ts';
+import type { Scene } from '../layout/types.ts';
 import type { Box, Update } from '../view/index.ts';
 
 const LONGEST = 80;
-/** Seconds the camera takes to back away from the first island to all that arrive with it. */
-const OPENING = 5;
 /** Seconds a video stays on the finished map. */
 const REST = 3;
 const DAY = 24 * 3600 * 1000;
@@ -25,9 +24,6 @@ export interface Film {
   marks: Mark[];
   /** Steps that follow a long pause, with how long it was, in words. */
   gaps: Map<number, string>;
-  /** When the map stops being empty, in seconds, and the island the camera opens on. */
-  opening: number;
-  first?: Box;
   /** Most lines any item ever had. */
   largest: number;
 }
@@ -48,8 +44,6 @@ export function filmOf(replay: Replay): Film {
     if (rest >= QUIET) gaps.set(i, `${lasting(rest)} later`);
   });
   const timing = natural.seconds > LONGEST ? pace(replay, LONGEST) : natural;
-  const birth = (id: string) => replay.islands[id]?.spans[0]?.[0] ?? Infinity;
-  const first = domains.map(({ id }) => id).reduce((a, b) => (birth(b) < birth(a) ? b : a), domains[0]?.id ?? '');
   let largest = 1;
   const lines = new Map<string, number>();
   for (const [key, kind, added, removed] of replay.steps.flatMap((s) => s.changes)) {
@@ -63,16 +57,11 @@ export function filmOf(replay: Replay): Film {
     pace: timing,
     marks,
     gaps,
-    opening: timing.starts[birth(first)] ?? 0,
-    first: (replay.frames?.[0] ?? replay).scene.islands.find(({ id }) => id === first),
   };
 }
 
 /** How long a video of the film lasts, in seconds. */
 export const lengthOf = ({ pace }: Film, speed: number): number => pace.seconds / speed + REST;
-
-/** How far the opening is, 0 to 1. */
-export const revealAt = ({ opening }: Film, time: number): number => Math.min(1, Math.max(0, time - opening) / OPENING);
 
 /** What the view shows of a state. `over` is the end of the film, which is at rest. */
 export function pictureOf({ replay, largest }: Film, { step, atlas, scene, items }: ReplayState, over: boolean, before = step): Update {
@@ -99,17 +88,17 @@ function lasting(ms: number): string {
   return months > 1 ? `${months} months` : `${Math.round(ms / (7 * DAY))} weeks`;
 }
 
+/** All the ground of a scene, for a camera that keeps everything in view. */
+export const boxesOf = ({ islands, bridges }: Scene): Box[] => [...islands, ...bridges.map(({ points }) => around(points))];
+
 /**
  * What the camera keeps in view: every place used so far, at its largest. The camera only ever backs
- * away, except when an island leaves for good: then its ground is let go. At the opening, `reveal` from 0 to 1 takes in the first islands one by one.
+ * away, except when an island leaves for good: then its ground is let go.
  */
-export function frameAt({ replay, first }: Film, step: number, reveal = 1): Box[] {
+export function frameAt({ replay }: Film, step: number): Box[] {
   if (replay.frames) {
-    const scene = frameOf(replay, step)?.scene;
-    const near = (b: Box) => (first ? Math.hypot(b.x - first.x, b.z - first.z) : 0);
-    const islands: Box[] = (scene?.islands ?? []).toSorted((a, b) => near(a) - near(b));
-    if (reveal < 1) return islands.slice(0, 1 + Math.floor(reveal * islands.length));
-    return [...islands, ...(scene?.bridges ?? []).map(({ points }) => around(points))];
+    const frame = frameOf(replay, step);
+    return frame ? boxesOf(frame.scene) : [];
   }
   const left = new Set<string>();
   const seen = replay.scene.islands.flatMap(({ id, y }) => {
@@ -122,10 +111,6 @@ export function frameAt({ replay, first }: Film, step: number, reveal = 1): Box[
     const sizes = life.sizes.filter(({ from }) => from <= step);
     return around(sizes.flatMap(({ x, z, w, d }) => [[x - w / 2, y, z - d / 2], [x + w / 2, y, z + d / 2]]));
   });
-  if (reveal < 1 && first) {
-    const away = (b: Box) => Math.hypot(b.x - first.x, b.z - first.z);
-    return seen.sort((a, b) => away(a) - away(b)).slice(0, 1 + Math.floor(reveal * seen.length));
-  }
   const leads = new Map(replay.atlas.links.map(({ key, from, to }) => [key, [from, to]]));
   const bridges = replay.scene.bridges.filter(({ key }) => {
     const spans = replay.bridges[key]?.spans;

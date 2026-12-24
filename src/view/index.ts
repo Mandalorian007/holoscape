@@ -21,6 +21,8 @@ export interface MountOptions {
   theme?: Theme;
   /** Called with the item or island the user picked, or null when the choice is cleared. */
   onSelect?: (key: string | null) => void;
+  /** Called when the camera stops framing the map by itself, because the user zoomed or moved it, and when it starts again. */
+  onAutoFrame?: (on: boolean) => void;
   /** Pixels per CSS pixel. When given, time only passes by `advance`, and the size never changes. For making videos. */
   ratio?: number;
 }
@@ -51,6 +53,10 @@ export interface View {
   note(notes: Note[]): void;
   /** Lights an item or island and what it connects to. */
   select(key: string | null): void;
+  /** True while the camera keeps the whole map in view by itself. Zooming or moving the map pauses that. */
+  readonly autoFrame: boolean;
+  /** Lets the camera keep the whole map in view again. What is selected stays selected. */
+  showAll(): void;
   /** Fits the map clear of these edges, in pixels: something lies over them, or notes need the room. */
   cover(edges: Edges): void;
   setTheme(theme: Theme): void;
@@ -83,10 +89,13 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   canvas.setAttribute('role', 'img');
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
-  const showAll = document.createElement('button');
-  showAll.type = 'button';
-  showAll.textContent = 'Show all';
-  root.append(canvas, overlay, showAll);
+  /** Only there while the user holds the camera: it says so, and gives it back. */
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.textContent = 'Show everything';
+  back.title = 'The camera stays where you put it. Click or press F to let it show everything again.';
+  back.hidden = true;
+  root.append(canvas, overlay, back);
   element.append(root);
 
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -117,10 +126,10 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
     let moving = false;
     if (calm.matches) {
       stage.finish(theme);
-      camera.step(1e6, theme.motion.camera);
+      camera.step(1e6, theme.motion.camera * speed);
     } else {
       const staged = stage.step(dt, theme, speed);
-      moving = camera.step(dt, theme.motion.camera) || staged;
+      moving = camera.step(dt, theme.motion.camera * speed) || staged;
     }
     draw();
     last = moving ? now : 0;
@@ -137,8 +146,11 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
     glass.write(stage, palette);
     bridges.write(stage, palette);
     labels.write(stage, palette, lit, selected, notes);
-    showAll.hidden = !camera.moved;
     renderer.render(world, camera.three);
+    if (back.hidden === camera.moved) {
+      back.hidden = !camera.moved;
+      options.onAutoFrame?.(!camera.moved);
+    }
   }
 
   // ---- Focus
@@ -243,19 +255,22 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   );
   canvas.addEventListener('keydown', (e) => {
     const step = { '+': 0.8, '=': 0.8, '-': 1.25 }[e.key];
-    if (step) camera.zoom(step, camera.width / 2, camera.height / 2);
-    else if (e.key === '0') camera.showAll();
-    else if (e.key === 'Escape') return select(null);
-    else return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '0' || e.key.toLowerCase() === 'f') return showAll();
+    if (e.key === 'Escape') return select(null);
+    if (!step) return;
+    camera.zoom(step, camera.width / 2, camera.height / 2);
     invalidate();
   });
   canvas.addEventListener('webglcontextrestored', invalidate);
-  showAll.addEventListener('click', () => {
-    camera.showAll();
-    invalidate();
-  });
+  back.addEventListener('click', showAll);
 
   // ---- Public
+  function showAll(): void {
+    camera.showAll();
+    invalidate();
+  }
+
   function setTheme(next: Theme): void {
     theme = next;
     palette = new Palette(theme);
@@ -265,7 +280,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
     for (const [name, value] of Object.entries({ text: theme.text, background: theme.background, font: theme.htmlFont })) {
       root.style.setProperty(`--${name}`, value);
     }
-    showAll.style.cssText = `position:absolute;right:12px;bottom:12px;padding:8px 14px;border-radius:18px;cursor:pointer;
+    back.style.cssText = `position:absolute;right:12px;bottom:12px;padding:12px 18px;border-radius:22px;cursor:pointer;
       font:500 13px/18px ${theme.htmlFont};color:${theme.text};border:1px solid ${theme.line.item}66;
       background:color-mix(in srgb, ${theme.background} 85%, transparent)`;
     invalidate();
@@ -321,17 +336,21 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
       invalidate();
     },
     select,
+    get autoFrame() {
+      return !camera.moved;
+    },
+    showAll,
     cover(edges) {
       camera.cover(edges);
-      showAll.style.marginRight = `${edges.right}px`;
-      showAll.style.marginBottom = `${edges.bottom}px`;
+      back.style.marginRight = `${edges.right}px`;
+      back.style.marginBottom = `${edges.bottom}px`;
       invalidate();
     },
     setTheme,
     resize,
     async advance(seconds) {
       stage.step(seconds, theme, speed);
-      camera.step(seconds, theme.motion.camera);
+      camera.step(seconds, theme.motion.camera * speed);
       draw();
       while (labels.shaping) {
         await labels.shaped();

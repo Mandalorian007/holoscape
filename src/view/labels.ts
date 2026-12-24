@@ -135,8 +135,6 @@ export class Labels {
       const at = route.label ?? route.points[route.points.length >> 1]!;
       this.placeTag(key, route.text, new Vector3(...at), smooth((p - 0.8) / 0.2) * light, null, taken, [0]);
     }
-    const { w, h } = this.camera.corner;
-    if (w) taken.push({ x: w / 2, y: h / 2, w, h });
     const beams: Box[] = [];
     this.notes = [];
     for (const note of notes) this.placeNote(note, stage, palette, taken, beams);
@@ -232,7 +230,8 @@ export class Labels {
     const { width, height } = this.camera.free;
     if (middle.x < 0 || middle.x > width || middle.y < 0 || middle.y > height) return;
     const x = Math.min(width - w / 2 - 4, Math.max(w / 2 + 4, middle.x));
-    const spot = rows.map((r) => ({ x, y: middle.y + r * h, w, h })).find((b) => !taken.some((t) => overlap(b, t)));
+    const inside = (y: number) => Math.min(height - h / 2 - 4, Math.max(h / 2 + 4, y));
+    const spot = rows.map((r) => ({ x, y: inside(middle.y + r * h), w, h })).find((b) => !taken.some((t) => overlap(b, t)));
     if (!spot) return;
     taken.push(spot);
     this.used.add(key);

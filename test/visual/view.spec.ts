@@ -111,10 +111,10 @@ test('island names on a phone never overlap', async ({ page }) => {
   expect(clash).toBe(false);
 });
 
-test('"Show all" brings the whole picture back', async ({ page }) => {
+test('"Show everything" brings the whole picture back', async ({ page }) => {
   await open(page, 'food-delivery', LAPTOP);
   const whole = await page.screenshot();
-  const back = page.getByRole('button', { name: 'Show all' });
+  const back = page.getByRole('button', { name: 'Show everything' });
   await expect(back).toBeHidden();
   await page.mouse.move(700, 420);
   await page.mouse.wheel(0, -600);

@@ -2,21 +2,20 @@ import './page.css';
 import type { Lock } from '../../layout/index.ts';
 import { livePictures, type Live } from '../../live/index.ts';
 import { STALE } from '../../live/picture.ts';
+import { boxesOf } from '../../replay/film.ts';
 import { mount } from '../../view/index.ts';
-import { drawLegend } from '../player/legend.ts';
+import { mapBar } from '../map/bar.ts';
+import { drawLegend } from '../map/legend.ts';
 import { ago, Work } from './work.ts';
 
 const NARROW = 760;
 /** Pixels kept free above the map for the names of files. */
 const NOTES = 44;
-/** Seconds the legend stays open by itself. A large map needs its corner. */
-const LEGEND = 15;
 
 const find = <T extends Element>(selector: string) => document.querySelector(selector) as T;
 const repo = new URLSearchParams(location.search).get('repo') ?? '';
 const picture = find<HTMLElement>('#picture');
 const details = find<HTMLElement>('#details');
-const legend = find<HTMLDetailsElement>('#legend');
 const state = find<HTMLElement>('#state');
 const subject = find<HTMLElement>('#subject');
 
@@ -52,12 +51,10 @@ function show(jump = false): void {
   if (only !== undefined && !live.lanes.some((l) => l.id === only)) only = undefined;
   const now = Date.now() + ahead;
   const { update, notes } = pictures(live, now, only, picture.clientWidth < NARROW ? 2 : 5);
-  const home = picked && (update.scene.items.find((i) => i.key === picked)?.island ?? picked);
-  const near = update.scene.islands.find((i) => i.id === home);
-  const signature = JSON.stringify([[...update.activity!], live.atlas, live.lines, live.planned, near?.id]);
+  const signature = JSON.stringify([[...update.activity!], live.atlas, live.lines, live.planned]);
   if (signature !== drawn) {
     drawn = signature;
-    view.update({ ...update, ...(near && { frame: [near] }), jump });
+    view.update({ ...update, frame: boxesOf(update.scene), jump });
   }
   // On a phone the names of the parts need the room.
   view.note(picture.clientWidth < NARROW ? notes.map(({ by: _, ...note }) => note) : notes);
@@ -70,21 +67,11 @@ function show(jump = false): void {
   const kinds = JSON.stringify(live.atlas);
   if (kinds !== explained) {
     explained = kinds;
-    drawLegend(find('#legend div'), live, live.planned.length ? ['Only an outline: planned, no code yet.'] : []);
+    drawLegend(find('#legend'), live, live.planned.length ? ['Only an outline: planned, no code yet.'] : []);
   }
 }
 
-function cover(): void {
-  const corner = { w: legend.offsetLeft + legend.offsetWidth, h: legend.offsetTop + legend.offsetHeight };
-  if (picture.clientWidth < NARROW) view.cover({ top: NOTES + find<HTMLElement>('#legend summary').offsetHeight, right: 0, bottom: details.offsetHeight, corner });
-  else view.cover({ top: NOTES, right: details.offsetWidth, bottom: 0, corner });
-}
-
-legend.open = innerWidth >= NARROW && innerHeight >= 600;
-const folding = setTimeout(() => (legend.open = false), LEGEND * 1000);
-find<HTMLElement>('#legend summary').addEventListener('click', () => clearTimeout(folding));
-const covering = new ResizeObserver(cover);
-for (const part of [picture, legend, details]) covering.observe(part);
+mapBar(view, NOTES);
 
 find<HTMLAnchorElement>('#replay').href = `player.html?repo=${encodeURIComponent(repo)}`;
 const feed = new EventSource(`live/${encodeURIComponent(repo)}`);

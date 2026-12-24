@@ -1,0 +1,166 @@
+/* The map lies under everything, but is always fitted into #free: the rest has room of its own. */
+main {
+  display: grid;
+  grid-template:
+    'free details' minmax(0, 1fr)
+    'saving details' auto
+    'bar details' auto / minmax(0, 1fr) auto;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+#picture {
+  position: absolute;
+  inset: 0;
+}
+#free {
+  grid-area: free;
+  pointer-events: none;
+}
+#bar {
+  grid-area: bar;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 20px;
+  background: #070b12;
+}
+#bar > button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border: 1px solid #2b4763;
+  border-radius: 18px;
+  background: #0d1a2a;
+  color: #d7e6f5;
+  font: 500 13px/16px inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+#bar > button:hover {
+  background: #15293d;
+}
+#bar > button[aria-expanded='true'] {
+  background: #23415f;
+  color: #fff;
+}
+#bar svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+#bar .legend {
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
+}
+.legend {
+  font-size: 12px;
+  line-height: 16px;
+}
+.legend[hidden] {
+  display: none;
+}
+.legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend button {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: help;
+}
+.legend button:hover {
+  background: #15293d;
+}
+.legend p {
+  margin: 0;
+  padding-left: 6px;
+  color: #9db6cc;
+}
+@media (max-width: 759px) {
+  main {
+    grid-template:
+      'free' minmax(0, 1fr)
+      'saving' auto
+      'bar' auto
+      'details' auto / minmax(0, 1fr);
+  }
+  #bar {
+    flex-wrap: wrap;
+    padding: 0 16px;
+  }
+  #bar > button {
+    height: 44px;
+    padding: 0 16px 0 12px;
+    border-radius: 22px;
+  }
+  #bar .legend {
+    flex-basis: 100%;
+    margin: 0 0 4px;
+  }
+  #bar .legend button {
+    height: 32px;
+  }
+}
+/* On its side, the bar stands beside the map, and so do the details. */
+@media (max-height: 480px) and (orientation: landscape) {
+  main {
+    grid-template:
+      'free bar details' minmax(0, 1fr)
+      'saving bar details' auto / minmax(0, 1fr) auto auto;
+  }
+  #bar {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / auto auto;
+    align-items: stretch;
+    justify-items: stretch;
+    gap: 6px 4px;
+    min-height: 0;
+    padding: 4px max(12px, env(safe-area-inset-right)) 4px 4px;
+  }
+  main:has(#details:not([hidden])) #bar {
+    padding-right: 4px;
+  }
+  #bar > button {
+    grid-column: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 64px;
+    height: 58px;
+    padding: 0;
+    border-radius: 10px;
+    font-size: 11px;
+    line-height: 12px;
+  }
+  #bar .legend {
+    grid-area: 1 / 2 / 4 / 3;
+    width: 128px;
+    margin: 0;
+    overflow: auto;
+  }
+  #bar .legend ul {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+}

@@ -16,7 +16,11 @@
     </header>
     <main>
       <div id="picture"></div>
-      <details id="legend" class="legend"><summary>Legend</summary><div></div></details>
+      <div id="free"></div>
+      <div id="bar">
+        <button id="key" type="button" aria-controls="legend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v4H4zM10 6h10v2H10zM4 10h4v4H4zM10 11h10v2H10zM4 15h4v4H4zM10 16h10v2H10z" /></svg><span>Legend</span></button>
+        <div id="legend" class="legend"></div>
+      </div>
       <section id="details" aria-label="Work"></section>
     </main>
     <script type="module" src="/src/site/live/main.ts"></script>

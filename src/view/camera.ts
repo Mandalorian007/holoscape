@@ -10,6 +10,8 @@ const CLOSEST_FIT = 7;
 const CLOSEST_ZOOM = 3;
 /** Clear pixels kept around the picture. */
 const MARGIN = 18;
+/** The most a move may hurry, per second. Faster than this looks like a jump. */
+const QUICK = 9;
 
 interface Shot {
   /** Center, along the picture's right and up. */
@@ -18,7 +20,10 @@ interface Shot {
   distance: number;
 }
 
-/** Looks at everything from one locked angle. Only its distance and center ever change. */
+/**
+ * Looks at everything from one locked angle. Only its distance and center ever change, and it keeps the
+ * whole map in view by itself until the user zooms or pans.
+ */
 export class Camera {
   readonly three = new PerspectiveCamera(24, 1, 0.1, 1000);
   readonly toViewer = new Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH));
@@ -32,10 +37,6 @@ export class Camera {
   headroom = 0;
   /** Pixels at the edges to keep clear for something else. */
   private covered: Edges = { top: 0, right: 0, bottom: 0 };
-
-  get corner(): { w: number; h: number } {
-    return this.covered.corner ?? { w: 0, h: 0 };
-  }
 
   private boxes: Box[] = [];
   private full: Shot = { x: 0, y: 0, distance: CLOSEST_FIT };
@@ -88,7 +89,7 @@ export class Camera {
     if (!this.now) this.now = { ...this.full };
     else if (!this.moved) {
       // A critically damped spring: it starts and stops softly and never swings past.
-      const k = this.quick ? 9 : speed * 1.6;
+      const k = this.quick ? QUICK : Math.min(QUICK, speed * 1.6);
       const shot = this.now;
       for (const key of ['x', 'y', 'distance'] as const) {
         const away = shot[key] - this.full[key];
@@ -173,11 +174,20 @@ export class Camera {
 
   private fit(): void {
     if (!this.boxes.length) return;
-    const points = this.corners().map((c) => [c.dot(this.right), c.dot(this.up), c.dot(this.toViewer)] as const);
     const half = Math.tan(MathUtils.degToRad(this.three.fov) / 2);
-    const tanY = half * Math.max(0.3, 1 - (2 * MARGIN + this.covered.top + this.covered.bottom) / this.height);
-    const tanX = half * this.three.aspect * Math.max(0.3, 1 - (2 * MARGIN + this.covered.right) / this.width);
-    let [x0, x1, y0, y1] = this.bounds();
+    const { top, right, bottom } = this.covered;
+    // The middle of the free part, as a direction from the middle of the picture. What is near the viewer
+    // shifts more than what is far, so the points are slanted that way first, and the result back again.
+    const aside = (-half * this.three.aspect * right) / this.width;
+    const above = (half * (bottom - top)) / this.height;
+    const points = this.corners().map((c) => {
+      const near = c.dot(this.toViewer);
+      return [c.dot(this.right) + aside * near, c.dot(this.up) + above * near, near] as const;
+    });
+    const tanY = half * Math.max(0.3, 1 - (2 * MARGIN + top + bottom) / this.height);
+    const tanX = half * this.three.aspect * Math.max(0.3, 1 - (2 * MARGIN + right) / this.width);
+    const [xs, ys] = [points.map(([px]) => px), points.map(([, py]) => py)];
+    let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     let [x, y, distance] = [(x0 + x1) / 2, (y0 + y1) / 2, CLOSEST_FIT];
     // Perspective shifts the balance as the distance changes, so settle both together.
     for (let round = 0; round < 8; round++) {
@@ -196,8 +206,7 @@ export class Camera {
       x += ((x0 + x1) / 2) * distance;
       y += ((y0 + y1) / 2) * distance;
     }
-    const pixel = this.worldPerPixel(distance);
-    this.full = { x: x + (this.covered.right / 2) * pixel, y: y + ((this.covered.top - this.covered.bottom) / 2) * pixel, distance };
+    this.full = { x: x - aside * distance, y: y - above * distance, distance };
   }
 
   private place(): void {

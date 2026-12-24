@@ -4,13 +4,14 @@ import { filmTheme as theme, mount } from '../../view/index.ts';
 import { Chart } from './chart.ts';
 import { Details } from './details.ts';
 import { notesAt, notesDuring } from './edits.ts';
-import { dayOf, filmOf, frameAt, pictureOf, revealAt, type Mark } from '../../replay/film.ts';
-import { drawLegend } from './legend.ts';
+import { dayOf, filmOf, frameAt, pictureOf, type Mark } from '../../replay/film.ts';
+import { mapBar } from '../map/bar.ts';
+import { drawLegend } from '../map/legend.ts';
 import { offerVideo } from './save.ts';
-import { BUILD, LEGEND, NOTES, READ } from './timing.ts';
+import { BUILD, NOTES, READ } from './timing.ts';
 
 const SPEEDS = [0.5, 1, 2, 4];
-/** Below this width the details lie over the bottom of the picture and the legend starts closed. */
+/** Below this width there is room for the names of fewer edited files. */
 const NARROW = 760;
 const THUMB = 44;
 const ICONS = {
@@ -30,56 +31,33 @@ function start(replay: Replay, tall: boolean): void {
   const chart = new Chart(find('#chart'), film);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  const key = find<HTMLDetailsElement>('#legend');
-  const roomy = innerWidth >= NARROW && innerHeight >= 600;
-  /** Set once the viewer opens or closes the legend. Until then it folds away by itself when the map needs its corner. */
-  let kept = false;
-
   let time = 0;
   let playing = false;
   let speed = 1;
-  /** Whether this showing went through the opening. After a jump into the middle the camera takes in everything. */
-  let opening = true;
-  /** The step, framing and ending on show. The view only hears of it when one of these changes. */
-  let shown = { step: -2, framed: 0, over: false, picked: null as string | null };
+  /** The step and ending on show. The view only hears of it when one of these changes. */
+  let shown = { step: -2, over: false, picked: null as string | null };
   let picked: string | null = null;
   let state: ReplayState | null = null;
   const details = new Details(find('#details'), replay, () => view.select(null));
 
-  /** The camera goes to the domain of whatever was picked, and stays there while the film plays on. */
+  /** Lights what was picked. The camera keeps showing everything, in the room the details leave. */
   function pick(key: string | null): void {
     picked = key;
     show(false);
-    cover();
-  }
-
-  function cover(): void {
-    const { offsetWidth, offsetHeight } = find<HTMLElement>('#details');
-    const legend = find<HTMLElement>('#legend');
-    const corner = { w: legend.offsetLeft + legend.offsetWidth, h: legend.offsetTop + legend.offsetHeight };
-    // On a phone the map starts below the closed legend, which would hide names of edited files.
-    const head = NOTES + find<HTMLElement>('#legend summary').offsetHeight;
-    if (picture.clientWidth < NARROW) view.cover({ top: head, right: 0, bottom: offsetHeight, corner });
-    else view.cover({ top: NOTES, right: offsetWidth, bottom: 0, corner });
   }
 
   // ---- The picture
   function show(jump: boolean): void {
-    if (!kept) key.open = roomy && time <= LEGEND;
     const { step } = stepAt(film.pace, time);
     const was = shown;
     const renamed = jump ? undefined : renamesBetween(replay, was.step, step);
     if (picked && renamed) picked = Object.keys(renamed).find((now) => renamed[now] === picked) ?? null;
-    if (jump) opening = time <= film.opening;
-    const home = picked && ((state?.scene ?? replay.scene).items.find((i) => i.key === picked)?.island ?? picked);
-    const near = state?.scene.islands.find((i) => i.id === home);
-    const frame = near ? [near] : frameAt(film, step, opening ? revealAt(film, time) : 1);
     const over = time >= seconds;
     // Set first: the view may answer by dropping its selection, which ends up here again.
-    shown = { step, framed: frame.length, over, picked };
-    if (step !== was.step || frame.length !== was.framed || over !== was.over || picked !== was.picked) {
+    shown = { step, over, picked };
+    if (step !== was.step || over !== was.over) {
       if (state?.step !== step) state = stateAt(replay, step);
-      view.update({ ...pictureOf(film, state, over, jump ? step : was.step), frame, jump, speed: BUILD * speed });
+      view.update({ ...pictureOf(film, state, over, jump ? step : was.step), frame: frameAt(film, step), jump, speed: BUILD * speed });
     }
     // Playback can pass several steps in one frame. None of their announcements is lost.
     if (jump || step !== was.step) announce(jump ? step : was.step + 1, step, jump);
@@ -261,25 +239,23 @@ function start(replay: Replay, tall: boolean): void {
   });
 
   // A growing map uses kinds that may be gone by the end.
-  drawLegend(find('#legend div'), {
+  drawLegend(find('#legend'), {
     atlas: replay.frames
       ? { domains: replay.frames.flatMap((f) => f.atlas.domains), outside: replay.frames.flatMap((f) => f.atlas.outside), links: replay.frames.flatMap((f) => f.atlas.links) }
       : replay.atlas,
   });
-  find<HTMLElement>('#legend summary').addEventListener('click', () => (kept = true));
+  mapBar(view, NOTES);
 
   // A video is always wide, whatever screen it is made on.
   offerVideo(async () => (tall ? filmOf(await load('wide')) : film), {
     button: find('#save'),
     panel: find('#saving'),
-    legend: key,
+    legend: find('#legend'),
     title,
     speed: () => speed,
     onStart: () => play(false),
   });
 
-  const covering = new ResizeObserver(cover);
-  for (const part of [picture, key]) covering.observe(part);
   new ResizeObserver(() => {
     chart.resize();
     chart.draw(time);

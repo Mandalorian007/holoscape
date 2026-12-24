@@ -1,7 +1,7 @@
 import { displayName } from '../../atlas/names.ts';
 import type { Lane, Live, LiveFile } from '../../live/index.ts';
 import { RECENT, STALE } from '../../live/picture.ts';
-import { KINDS } from '../player/legend.ts';
+import { KINDS } from '../map/legend.ts';
 
 /** Files listed at once in a worktree. */
 const MOST = 30;

@@ -25,10 +25,6 @@
   padding: 12px 0;
   color: #8fd0ff;
 }
-/* The list of work is always there, so the legend keeps its corner. */
-main:has(#details:not([hidden])) .legend {
-  display: block;
-}
 #details .lane {
   padding: 6px 0 10px;
   border-top: 1px solid #16273a;
@@ -108,7 +104,7 @@ main:has(#details:not([hidden])) .legend {
 }
 @media (max-width: 759px) {
   #details {
-    height: 36%;
+    height: 34dvh;
   }
   #replay {
     grid-area: 1 / 2;
@@ -116,11 +112,6 @@ main:has(#details:not([hidden])) .legend {
   }
   #state {
     font-size: 22px;
-  }
-}
-@media (min-width: 760px) {
-  .legend {
-    width: 366px;
   }
 }
 #details .fold {
@@ -133,4 +124,9 @@ main:has(#details:not([hidden])) .legend {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #details {
+    height: auto;
+  }
 }

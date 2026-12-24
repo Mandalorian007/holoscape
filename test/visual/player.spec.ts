@@ -116,7 +116,7 @@ test('a domain can be selected while playing', async ({ page }) => {
   await idle(page);
   const { x, y, width, height } = (await page.locator('#picture').boundingBox())!;
   await page.keyboard.press('Space');
-  // The camera opens on the first island, so that is what is in the middle, until the film moves on.
+  // At first there is one island, so that is what is in the middle.
   await page.mouse.click(x + width / 2, y + height / 2);
   await expect(page.locator('#details').getByRole('heading')).toHaveText(/Shop|Cart/);
   await expect.poll(() => stepOf(page)).toBeGreaterThanOrEqual(1);
@@ -127,21 +127,97 @@ test('a domain can be selected while playing', async ({ page }) => {
   expect(await picture(page)).not.toEqual(selected);
 });
 
-test('the camera lets go when moved, until "Show all"', async ({ page }) => {
+/** The bounds of every name tag on the map, and of the room the map has. */
+const framing = (page: Page) =>
+  page.evaluate(() => {
+    const box = (e: Element) => {
+      const { left, top, right, bottom } = e.getBoundingClientRect();
+      return { left, top, right, bottom };
+    };
+    const tags = [...document.querySelectorAll('#picture canvas + div > div')].filter((e) => getComputedStyle(e).visibility === 'visible').map(box);
+    return { free: box(document.querySelector('#free')!), tags };
+  });
+const inside = async (page: Page) => {
+  await idle(page);
+  const { free, tags } = await framing(page);
+  expect(tags.length).toBeGreaterThan(0);
+  for (const tag of tags) {
+    expect(tag.left).toBeGreaterThanOrEqual(free.left);
+    expect(tag.right).toBeLessThanOrEqual(free.right);
+    expect(tag.top).toBeGreaterThanOrEqual(free.top);
+    expect(tag.bottom).toBeLessThanOrEqual(free.bottom);
+  }
+};
+
+test('the camera shows everything by itself, until it is moved', async ({ page }) => {
   await open(page);
   await press(page, 'End');
   const whole = await picture(page);
-  await press(page, 'Home');
-  await idle(page);
-  await expect(button(page, 'Show all')).toBeHidden();
-  await page.mouse.move(700, 420);
-  await page.mouse.wheel(0, 200);
-  await expect(button(page, 'Show all')).toBeVisible();
-  await press(page, 'End');
-  expect(await picture(page)).not.toEqual(whole);
-  await button(page, 'Show all').click();
-  await page.mouse.move(0, 0);
-  expect(await picture(page)).toEqual(whole);
+  const back = button(page, 'Show everything');
+  for (const way of ['button', 'f', '0']) {
+    await press(page, 'Home');
+    await idle(page);
+    await expect(back).toBeHidden();
+    await page.mouse.move(700, 420);
+    await page.mouse.wheel(0, 200);
+    await expect(back).toBeVisible();
+    await press(page, 'End');
+    expect(await picture(page)).not.toEqual(whole);
+    if (way === 'button') await back.click();
+    else await press(page, way);
+    await page.mouse.move(0, 0);
+    await expect(back).toBeHidden();
+    expect(await picture(page)).toEqual(whole);
+  }
+});
+
+// Small enough for names to be tags, which can be measured.
+for (const [name, size] of Object.entries({ 'small window': { width: 900, height: 560 }, phone: PHONE, 'phone on its side': { width: 844, height: 390 } })) {
+  test(`legend and details never cover the map: ${name}`, async ({ page }) => {
+    await open(page, size);
+    await press(page, 'End');
+    const legend = page.locator('#legend');
+    if (await legend.isHidden()) await button(page, 'Legend').click();
+    await expect(legend).toBeVisible();
+    await inside(page);
+    // A name lies on what it names, or right beside it. Whatever is picked, the rest stays in view.
+    for (const { left, right, top, bottom } of (await framing(page)).tags) {
+      if (await page.locator('#details').isVisible()) break;
+      await page.mouse.click((left + right) / 2, (top + bottom) / 2);
+    }
+    await expect(page.locator('#details')).toBeVisible();
+    await expect(button(page, 'Show everything')).toBeHidden();
+    await inside(page);
+    const room = (await page.locator('#free').boundingBox())!;
+    for (const part of ['#legend', '#details', '#bar']) {
+      const box = (await page.locator(part).boundingBox())!;
+      expect(box.x >= room.x + room.width || box.y >= room.y + room.height, part).toBe(true);
+      const main = (await page.locator('main').boundingBox())!;
+      expect(box.y + box.height, part).toBeLessThanOrEqual(main.y + main.height);
+    }
+  });
+}
+
+test('the choice to hide the legend is kept', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#legend')).toBeVisible();
+  await button(page, 'Legend').click();
+  await open(page);
+  await expect(page.locator('#legend')).toBeHidden();
+  await expect(button(page, 'Legend')).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the legend works in a browser that stores nothing', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new Error('blocked');
+      },
+    }),
+  );
+  await open(page);
+  await button(page, 'Legend').click();
+  await expect(page.locator('#legend')).toBeHidden();
 });
 
 for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE, 'small phone': { width: 320, height: 568 }, 'phone on its side': { width: 760, height: 360 } })) {
@@ -150,7 +226,7 @@ for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE, 'small
     await press(page, 'Home');
     // The step with the longest subject.
     await press(page, 'ArrowRight', 6);
-    const parts = ['#when', '#subject', '#caption', '#picture', '#marks', '#scrubber', '#play', '#save', '#speeds'];
+    const parts = ['#when', '#subject', '#caption', '#free', '#bar', '#marks', '#scrubber', '#play', '#save', '#speeds'];
     const boxes = await Promise.all(parts.map(async (part) => ({ part, ...(await page.locator(part).boundingBox())! })));
     for (const a of boxes) {
       expect(a.x, a.part).toBeGreaterThanOrEqual(0);
@@ -165,7 +241,7 @@ for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE, 'small
       const { width, height } = (await thumb.boundingBox())!;
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
     }
-    const share = boxes.find((b) => b.part === '#picture')!.height / size.height;
+    const share = boxes.find((b) => b.part === '#free')!.height / size.height;
     if (size === PHONE) expect(share).toBeGreaterThan(0.55);
     expect(await page.locator('#subject').evaluate((e) => e.clientHeight)).toBe(20);
   });
@@ -199,11 +275,20 @@ for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE })) {
 
 test('the legend explains the kinds in use, and no others', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#legend li b')).toHaveText(['Page', 'API', 'Database', 'Job']);
+  await expect(page.locator('#legend li')).toHaveText(['Page', 'API', 'Database', 'Job']);
+  const words = page.locator('#legend p');
+  await expect(words).toContainText('Taller: more code.');
+  const room = await page.locator('#free').boundingBox();
+  await button(page, 'Database').hover();
+  await expect(words).toHaveText('Database: stored data.');
+  // Reading the legend never moves the map.
+  expect(await page.locator('#free').boundingBox()).toEqual(room);
+  await page.mouse.move(0, 0);
+  await expect(words).toContainText('Taller: more code.');
   await open(page, PHONE);
-  await expect(page.locator('#legend ul')).toBeHidden();
-  await page.locator('#legend summary').click();
-  await expect(page.locator('#legend ul')).toBeVisible();
+  await expect(page.locator('#legend')).toBeHidden();
+  await button(page, 'Legend').click();
+  await expect(page.locator('#legend')).toBeVisible();
 });
 
 test('the film can be saved as a video, or cancelled', async ({ page }) => {

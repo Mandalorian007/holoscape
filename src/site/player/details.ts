@@ -1,7 +1,7 @@
 import type { Item } from '../../atlas/types.ts';
 import type { Replay, ReplayState } from '../../replay/index.ts';
 import { displayName } from '../../atlas/names.ts';
-import { KINDS } from './legend.ts';
+import { KINDS } from '../map/legend.ts';
 import { editsOf } from './edits.ts';
 import { dayOf } from '../../replay/film.ts';
 
