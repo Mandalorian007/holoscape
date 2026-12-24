@@ -15,5 +15,5 @@ export default defineConfig({
     // The same pixels on every machine, whatever its graphics card.
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'] },
   },
-  webServer: { command: 'pnpm exec vite --port 5198 --strictPort', url },
+  webServer: { command: 'pnpm exec vite --mode still --port 5198 --strictPort', url },
 });

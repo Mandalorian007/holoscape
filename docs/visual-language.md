@@ -13,7 +13,7 @@ The target is the film: open [`prototype/demo.html`](prototype/demo.html) in a b
 - **Island**: one domain, a glass slab with its name on the front edge. Domains step down in terraces from the user-facing side to outside services.
 - **Item**: a labelled block with small machinery on top that shows its kind. Each appears once, on its own island.
 - **Height**: a block is taller the more lines of code it has, by square root and against the largest item the repo ever had. Lock files do not count.
-- **Names**: every item is named at every zoom. When its printed name is too small, or a taller block hides it, a tag takes over.
+- **Names**: every item should be readable at every zoom. When its printed name is too small, or a block in front hides it, a tag takes over. Known gap: a back-row name can still be partly covered when the front row is offset by half a block.
 - **Legend**: explains the shapes in use. It is drawn with the same models as the map.
 - **Bridge**: a flat trace joining one specific item to one other item, with a round plug at each end. Events are dashed.
 - **Agent**: a glowing orb with a beam to the spot it is working on. A tag above shows the current file and lines added.

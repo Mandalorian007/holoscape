@@ -58,6 +58,8 @@ interface Name {
   opacity: number;
   light: number;
   color: string | null;
+  /** Behind a block in front, so its tag goes above it. */
+  hidden?: boolean;
 }
 
 interface Tag {
@@ -117,8 +119,9 @@ export class Labels {
     }
 
     this.used = new Set();
-    for (const { key, words, tagAt, opacity, light, color } of tagged) {
-      this.placeTag(key, words, tagAt, opacity * (0.3 + 0.7 * light), color, taken, [0, 0.9, -0.9, 1.8, -1.8]);
+    for (const { key, words, tagAt, opacity, light, color, hidden } of tagged) {
+      const rows = hidden ? [0, -0.9, -1.8, -2.7, 0.9] : [0, 0.9, -0.9, 1.8, -1.8];
+      this.placeTag(key, words, tagAt, opacity * (0.3 + 0.7 * light), color, taken, rows);
     }
     for (const { key, route, p, light } of stage.bridges.values()) {
       if (!route.text || p < 0.8 || light < 0.6) continue;
@@ -182,12 +185,12 @@ export class Labels {
     const size = Math.min(ITEM_SIZE, (ITEM.w - 0.08) / this.widthOf(text));
     const pixel = this.camera.worldPerPixel();
     const readable = ITEM_SIZE / pixel >= ITEM_LEAST && size / pixel >= SQUEEZED_LEAST;
-    // A tall block in the row in front can stand before the name. It then goes above the item instead.
+    // A block in the row in front can stand before the name. It then goes above the item instead.
     const here = this.camera.project(at);
     const hidden = items.some((f) => {
-      if (f.island !== o.island || f.at[2]! <= z || f.tall < ITEM.h + 0.05) return false;
+      if (f.island !== o.island || f.at[2]! <= z) return false;
       // Either the back edge of its lid or the machinery in the middle of it.
-      return [[0.1, ITEM.d / 2], [0.2, 0]].some(([up, back]) => {
+      return [[0.1, ITEM.d / 2], [0.45, 0]].some(([up, back]) => {
         const front = this.camera.project(new Vector3(f.at[0], f.at[1]! + f.tall + up!, f.at[2]! - back!));
         return Math.abs(front.x - here.x) < (ITEM.w * 0.7) / pixel && front.y < here.y;
       });
@@ -200,6 +203,7 @@ export class Labels {
       size,
       tagAt: hidden ? new Vector3(x, y + o.tall + 0.3, z) : at,
       small: !readable || hidden,
+      hidden,
       opacity: smooth((o.p - 0.4) / 0.15) * (0.25 + 0.75 * o.light),
       light: o.light,
       color: island?.domain === 'outside' ? palette.css(island) : null,
