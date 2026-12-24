@@ -16,9 +16,10 @@ pay.charge -> outside.stripe
 ## Rules
 
 - An unindented name is a **domain**. An indented line is an **item**: kind, id, paths.
-- Kinds: `page`, `api`, `db`, `cache`, `job`, `live`, `auth`, `rules`.
+- Kinds: `page`, `api`, `db`, `cache`, `job`, `live`, `auth`, `rules`, and for software that is not a web app `engine`, `asset`, `tool`.
 - `->` is a direct call. `~>` is an event. Quoted text is an optional label.
 - `outside.` is a service the repo does not own.
+- Parts that no longer exist go in a separate `retired.atlas` with the same syntax. Only replay reads it.
 - No positions, colors or sizes, ever. Layout is the view's job.
 - A bad line is reported and skipped. It never blanks the picture.
 

@@ -35,10 +35,17 @@ Project manager calls. Any of them can be reversed.
 
 ## From the owner's first look at a replay, 2026-12-23
 
-- **Names inside a domain have to be readable without zooming.** Every item is named at every zoom, and a replay can be laid out for a wide screen (`--shape`).
+- **Names inside a domain have to be readable without zooming.** Every item is named at every zoom, and every replay is laid out twice, for wide screens and for phones.
 - **Edited files show where they belong.** They were missing from the first version by oversight, not by choice.
 - **Height and a legend.** Height stands for the amount of code, so it is not only decoration.
 - **A replay can be saved as a video.** The browser draws it again frame by frame instead of capturing the screen, so nothing is dropped, no permission is asked and nothing is uploaded. It is always the whole film at 1080p, at the chosen speed. The legend leaves after the opening, because a viewer cannot close it. `mediabunny` writes the file and is fetched only when a video is made.
+
+## Any repo, 2026-12-23
+
+- **An agent drafts the map and a checker checks it.** The agent can only read. Problems the checker finds go back to it, for up to three rounds. A person can edit the result, and later runs keep it.
+- **One home page lists every repo.** The server reads `local/` fresh, so a new repo shows up without a restart.
+- **Layout aims for the shape of the screen.** Deep systems used to come out as a tall tower. The price is a few more crossings on the business sample (66 to 77).
+- **The camera lets go of ground that is empty for good.** Otherwise it only backs away, so places stay put.
 
 ## Open: answered by using it
 

@@ -28,12 +28,14 @@ test('a long history is held to 80 seconds', () => {
   expect(film.pace.seconds).toBeLessThan(80);
 });
 
-test('the camera is only ever asked for more, and always for everything on the map', () => {
+test('the camera is only ever asked for more, until an island goes for good, and always for everything on the map', () => {
+  const gone = replay.islands['fax']!.spans.at(-1)![1]!;
   let before: string[] = [];
   for (let step = 0; step <= last; step++) {
     const frame = frameAt(film, step);
     const boxes = frame.map((b) => JSON.stringify(b));
-    expect(boxes).toEqual(expect.arrayContaining(before));
+    if (step === gone + 1) expect(frame).toHaveLength(before.length - 1);
+    else expect(boxes).toEqual(expect.arrayContaining(before));
     before = boxes;
     const [left, right] = [Math.min(...frame.map((b) => b.x - b.w / 2)), Math.max(...frame.map((b) => b.x + b.w / 2))];
     const { islands, bridges } = stateAt(replay, step).scene;

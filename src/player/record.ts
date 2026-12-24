@@ -5,15 +5,13 @@ import { Chart } from './chart.ts';
 import { notesDuring } from './edits.ts';
 import { dayOf, frameAt, lengthOf, pictureOf, revealAt, type Film } from './film.ts';
 import { paint, shorten } from './paint.ts';
-import { BUILD, NOTES, READ } from './timing.ts';
+import { BUILD, LEGEND, NOTES, READ } from './timing.ts';
 
 /** Laid out at this size and drawn larger, so that small words stay readable in a video. */
 const W = 1280;
 const H = 720;
 const RATIO = 1.5;
 const RATE = 30;
-/** Seconds the legend stays up. The map grows into its corner later, and a video has no way to close it. */
-const LEGEND = 9;
 const SIDE = 24;
 const PICTURE = { top: 72, height: 552 };
 const DOTS = 636;

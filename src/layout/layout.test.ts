@@ -74,6 +74,13 @@ describe('long runs of random edits', () => {
   });
 });
 
+test.each([[2.2, 1.6, 3], [0.8, 0.6, 1.1]])('a big map made for a screen of shape %d fits it', (shape, least, most) => {
+  const atlas = load('business-system');
+  const { aspect } = metrics(atlas, layout(atlas, undefined, shape).lock);
+  expect(aspect).toBeGreaterThan(least);
+  expect(aspect).toBeLessThan(most);
+});
+
 describe('damaged locks', () => {
   const atlas = load('food-delivery');
   const good = layout(atlas).lock;
@@ -139,7 +146,7 @@ test('branches that touch different domains merge line by line', () => {
 const LIMITS: Record<(typeof NAMES)[number], Partial<Metrics> & { ms: number }> = {
   'personal-site': { crossings: 0, bends: 8, shared: 0, lengthRatio: 1.1, upward: 0, ms: 500 },
   'food-delivery': { crossings: 2, bends: 36, shared: 0, lengthRatio: 1.1, upward: 0, ms: 1000 },
-  'business-system': { crossings: 72, bends: 172, shared: 0, lengthRatio: 1.12, upward: 0, ms: 3000 },
+  'business-system': { crossings: 80, bends: 150, shared: 0, lengthRatio: 1.1, upward: 0.06, ms: 3000 },
 };
 
 test.each(NAMES)('%s stays within its limits', (name) => {

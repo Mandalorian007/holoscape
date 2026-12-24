@@ -10,7 +10,7 @@ Each step has to hold up before the next one starts.
 | 4. Workbench | Chat, app and Holoscape side by side | You build a real feature with it open and do not want to close it |
 | Later | Show planned work as ghosts before it is built. More themes | Only after the first four hold up |
 
-Steps 1 and 2 are built and in use on one real repo. Neither is signed off yet.
+Steps 1 and 2 are built and in use on three real repos: a web app, a game and a game engine. Neither is signed off yet.
 
 Not in step 1: watching a repo, agents, chat, the app preview, git history, planned ghosts.
 
@@ -22,7 +22,7 @@ The artifact had it last. It moved up because:
 - It is the toughest test of steadiness, using real history instead of made-up edits.
 - It works on any repo that has an atlas, without wiring up an agent.
 
-The limit: parts that were deleted long ago are not in today's atlas, so the first version shows how the *current* system grew, not everything that ever existed.
+Parts that were deleted long ago are not in today's atlas. Where at least a tenth of the code changes went to files that are gone, a second map, `retired.atlas`, names those parts, so they appear and leave in the replay.
 
 ## Added: what "live" needs
 

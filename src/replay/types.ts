@@ -61,3 +61,14 @@ export interface Replay {
   /** Oldest first. */
   steps: Step[];
 }
+
+/** What the library shows of a replay before opening it. */
+export interface About {
+  title: string;
+  about: string;
+  /** Dates of the first and last step. */
+  from: string;
+  to: string;
+  steps: number;
+  domains: number;
+}

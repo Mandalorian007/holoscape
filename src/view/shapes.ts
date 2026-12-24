@@ -155,6 +155,27 @@ const MACHINES: Record<ItemKind, (put: Put, variant: number) => void> = {
     put(ring(0.2, 0.014).rotateX(PI / 2), 0, 0.16, 0, 1);
     put(disc(0.075, 0.09, 0.28, 20), 0, 0, 0, 0.8);
   },
+  /** A turbine on its side: what keeps everything turning. */
+  engine(put) {
+    put(box(0.6, 0.07, 0.4, 0.03), 0, 0, 0, 0.3);
+    put(disc(0.15, 0.15, 0.56).rotateZ(PI / 2).translate(0.28, 0, 0), 0, 0.27, 0, 0.35);
+    for (const x of [-0.2, 0, 0.2]) put(disc(0.2, 0.2, 0.06).rotateZ(PI / 2).translate(0.03, 0, 0), x, 0.27, 0, 0.9);
+  },
+  /** Cut stones on a tray: what the work is made of. */
+  asset(put) {
+    put(box(0.66, 0.06, 0.46, 0.05), 0, 0, 0, 0.3);
+    for (const [x, z, h] of [[-0.19, 0.08, 0.3], [0.03, -0.08, 0.46], [0.22, 0.09, 0.24]] as const) {
+      put(disc(0.07, 0.11, h * 0.68, 6), x, 0.06, z, 0.55);
+      put(new ConeGeometry(0.07, h * 0.32, 6).translate(0, h * 0.16, 0), x, 0.06 + h * 0.68, z, 1);
+    }
+  },
+  /** A toolbox with its handle up. */
+  tool(put) {
+    put(box(0.6, 0.2, 0.36, 0.04), 0, 0, 0, 0.4);
+    put(box(0.62, 0.05, 0.38, 0.04), 0, 0.2, 0, 1);
+    put(new TorusGeometry(0.13, 0.025, 8, 24, PI), 0, 0.25, 0, 0.9);
+    for (const x of [-0.17, 0.17]) put(box(0.07, 0.09, 0.03, 0.01), x, 0.13, 0.19, 1);
+  },
   /** A globe on a stand: somewhere out there. */
   outside(put) {
     put(disc(0.2, 0.24, 0.07), 0, 0, 0, 0.3);

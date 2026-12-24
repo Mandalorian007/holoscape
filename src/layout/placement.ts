@@ -20,6 +20,8 @@ const COST = { rowApart: 1, columnApart: 1.2, upward: 3, sameRow: 5, passing: 1,
 /** Screen width ÷ height to aim for: between a laptop pane and a phone. */
 export const SHAPE = 1;
 const WIDEST = 6;
+/** How much a poor fit to the screen counts against good order. Off by half is cheap, off by double is not. */
+const FIT = 1.5;
 
 /** Gives every domain, outside service and item a place. Whatever has a valid one keeps it. */
 export function place(state: State, atlas: Atlas, shape = SHAPE): void {
@@ -278,7 +280,7 @@ function placeAll(state: State, nodes: Node[], flows: Flow[], target: number): v
     const widest = Math.max(...rows.map((r) => r.length));
     const depth = rows.reduce((sum, row) => sum + depthOf(capOf(row)) + STREET_Z, 0) * LANE;
     const shape = (widest * PITCH * LANE) / (depth * 0.65 + rows.length * DROP * 0.75);
-    return flowCost(at, flows) * (1 + 0.6 * Math.abs(Math.log(shape / target))) + 0.8 * rows.length * widest;
+    return flowCost(at, flows) * (1 + FIT * Math.log(shape / target) ** 2) + 0.8 * rows.length * widest;
   });
   rows.forEach((row, y) => state.rows.set(y, { cap: capOf(row), shift: at.get(row[0]!)!.x % 1 ? 1 : 0 }));
   // Colors are handed out in file order, so the first eight domains never share one.
@@ -337,25 +339,25 @@ function pack(layers: string[][], width: number, join: boolean): string[][] {
   return rows;
 }
 
-/** Centers each row, then swaps neighbors within rows while that helps. */
+/** Centers each row, then lets any two islands trade places while that helps. Outside services stay in their rows. */
 function arrange(rows: string[][], flows: Flow[]): { rows: string[][]; at: Map<string, Point> } {
   const widest = Math.max(...rows.map((r) => r.length));
   const at = new Map<string, Point>();
   rows.forEach((row, y) => row.forEach((id, i) => at.set(id, { y, x: i + (widest - row.length) / 2 })));
+  const ids = rows.flat();
   let cost = flowCost(at, flows);
   for (let better = true; better; ) {
     better = false;
-    for (const row of rows) {
-      for (let i = 0; i < row.length; i++) {
-        for (let j = i + 1; j < row.length; j++) {
-          const [a, b] = [at.get(row[i]!)!, at.get(row[j]!)!];
-          at.set(row[i]!, b).set(row[j]!, a);
-          const next = flowCost(at, flows);
-          if (next < cost - 1e-9) [cost, better] = [next, true];
-          else at.set(row[i]!, a).set(row[j]!, b);
-        }
+    for (const [i, one] of ids.entries()) {
+      for (const two of ids.slice(i + 1)) {
+        const [a, b] = [at.get(one)!, at.get(two)!];
+        if (a.y !== b.y && isOutside(one) !== isOutside(two)) continue;
+        at.set(one, b).set(two, a);
+        const next = flowCost(at, flows);
+        if (next < cost - 1e-9) [cost, better] = [next, true];
+        else at.set(one, a).set(two, b);
       }
     }
   }
-  return { rows, at };
+  return { rows: rows.map((_, y) => ids.filter((id) => at.get(id)!.y === y).sort((a, b) => at.get(a)!.x - at.get(b)!.x)), at };
 }

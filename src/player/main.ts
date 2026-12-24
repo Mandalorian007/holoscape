@@ -1,5 +1,5 @@
 import './page.css';
-import { stateAt, stepAt, type Replay, type ReplayState } from '../replay/index.ts';
+import { stateAt, stepAt, type About, type Replay, type ReplayState } from '../replay/index.ts';
 import { film as theme, mount } from '../view/index.ts';
 import { Chart } from './chart.ts';
 import { Details } from './details.ts';
@@ -7,7 +7,7 @@ import { notesAt, notesDuring } from './edits.ts';
 import { dayOf, filmOf, frameAt, pictureOf, revealAt, type Mark } from './film.ts';
 import { drawLegend } from './legend.ts';
 import { offerVideo } from './save.ts';
-import { BUILD, NOTES, READ } from './timing.ts';
+import { BUILD, LEGEND, NOTES, READ } from './timing.ts';
 
 const SPEEDS = [0.5, 1, 2, 4];
 /** Below this width the details lie over the bottom of the picture and the legend starts closed. */
@@ -21,7 +21,7 @@ const ICONS = {
 
 const find = <T extends Element>(selector: string) => document.querySelector(selector) as T;
 
-function start(replay: Replay): void {
+function start(replay: Replay, tall: boolean): void {
   const film = filmOf(replay);
   const { starts, seconds } = film.pace;
   const { steps } = replay;
@@ -29,6 +29,11 @@ function start(replay: Replay): void {
   const view = mount(picture, { onSelect: pick });
   const chart = new Chart(find('#chart'), film);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const key = find<HTMLDetailsElement>('#legend');
+  const roomy = innerWidth >= NARROW && innerHeight >= 600;
+  /** Set once the viewer opens or closes the legend. Until then it folds away by itself when the map needs its corner. */
+  let kept = false;
 
   let time = 0;
   let playing = false;
@@ -52,12 +57,15 @@ function start(replay: Replay): void {
     const { offsetWidth, offsetHeight } = find<HTMLElement>('#details');
     const legend = find<HTMLElement>('#legend');
     const corner = { w: legend.offsetLeft + legend.offsetWidth, h: legend.offsetTop + legend.offsetHeight };
-    if (picture.clientWidth < NARROW) view.cover({ top: NOTES, right: 0, bottom: offsetHeight, corner });
+    // On a phone the map starts below the closed legend, which would hide names of edited files.
+    const head = NOTES + find<HTMLElement>('#legend summary').offsetHeight;
+    if (picture.clientWidth < NARROW) view.cover({ top: head, right: 0, bottom: offsetHeight, corner });
     else view.cover({ top: NOTES, right: offsetWidth, bottom: 0, corner });
   }
 
   // ---- The picture
   function show(jump: boolean): void {
+    if (!kept) key.open = roomy && time <= LEGEND;
     const { step } = stepAt(film.pace, time);
     if (jump) opening = time <= film.opening;
     const home = picked && (replay.scene.items.find((i) => i.key === picked)?.island ?? picked);
@@ -247,15 +255,15 @@ function start(replay: Replay): void {
     play(false);
   });
 
-  const key = find<HTMLDetailsElement>('#legend');
   drawLegend(find('#legend div'), replay);
-  key.open = innerWidth >= NARROW && innerHeight >= 600;
+  find<HTMLElement>('#legend summary').addEventListener('click', () => (kept = true));
 
-  offerVideo(film, {
+  // A video is always wide, whatever screen it is made on.
+  offerVideo(async () => (tall ? filmOf(await load('wide')) : film), {
     button: find('#save'),
     panel: find('#saving'),
     legend: key,
-    title: title ?? '',
+    title,
     speed: () => speed,
     onStart: () => play(false),
   });
@@ -273,15 +281,31 @@ function start(replay: Replay): void {
   play(!calm.matches);
 }
 
-const title = new URLSearchParams(location.search).get('title');
-if (title) document.title = `${title} · Replay`;
+const repo = new URLSearchParams(location.search).get('repo');
+let title = repo ?? '';
 
-try {
-  const response = await fetch('replay.json');
+/** Each replay is laid out twice: for a screen that is wide, and for one that is taller than wide. */
+async function load(shape: 'wide' | 'tall'): Promise<Replay> {
+  const response = await fetch(repo ? `replays/${encodeURIComponent(repo)}/${shape}.json` : 'replay.json');
   if (!response.ok) throw new Error(`${response.status}`);
   const replay = (await response.json()) as Replay;
   if (replay.version !== 1 || !replay.steps.length) throw new Error('nothing to play');
-  start(replay);
+  return replay;
+}
+
+async function nameOf(name: string): Promise<string> {
+  const response = await fetch('replays.json');
+  const all = response.ok ? ((await response.json()) as (About & { name: string })[]) : [];
+  return all.find((a) => a.name === name)?.title ?? name;
+}
+
+try {
+  const tall = innerHeight > innerWidth;
+  const [replay, name] = await Promise.all([load(tall ? 'tall' : 'wide'), repo ? nameOf(repo).catch(() => repo) : '']);
+  title = name;
+  if (title) document.title = `${title} · Holoscape`;
+  find('#home span').textContent = title || 'Holoscape';
+  start(replay, tall);
 } catch (error) {
   console.error(error);
   const trouble = document.createElement('p');

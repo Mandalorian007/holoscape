@@ -19,7 +19,7 @@ export interface SaveOptions {
 }
 
 /** The button that makes a video, and the panel that tells how far it is. */
-export function offerVideo(film: Film, { button, panel, legend, title, speed, onStart }: SaveOptions): void {
+export function offerVideo(load: () => Promise<Film>, { button, panel, legend, title, speed, onStart }: SaveOptions): void {
   const words = panel.querySelector('p')!;
   const bar = panel.querySelector('progress')!;
   const link = panel.querySelector('a')!;
@@ -52,8 +52,7 @@ export function offerVideo(film: Film, { button, panel, legend, title, speed, on
     clear();
     onStart();
     button.disabled = true;
-    const length = clock(lengthOf(film, speed()));
-    words.textContent = `Making a ${length} video`;
+    words.textContent = 'Getting ready';
     bar.hidden = false;
     bar.value = 0;
     link.hidden = true;
@@ -61,9 +60,13 @@ export function offerVideo(film: Film, { button, panel, legend, title, speed, on
     panel.hidden = false;
     try {
       // Fetched only now: most visits never make a video.
-      const { record } = await import('./record.ts');
+      const [film, { record }] = await Promise.all([load(), import('./record.ts')]);
+      mine.signal.throwIfAborted();
+      const pace = speed();
+      const length = clock(lengthOf(film, pace));
+      words.textContent = `Making a ${length} video`;
       const made = await record(film, {
-        speed: speed(),
+        speed: pace,
         legend,
         signal: mine.signal,
         progress: (part) => {

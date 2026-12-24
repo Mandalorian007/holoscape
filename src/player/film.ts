@@ -1,4 +1,4 @@
-import { captionAt, pace, type Pace, type Replay, type ReplayState } from '../replay/index.ts';
+import { captionAt, pace, type Pace, type Replay, type ReplayState, type Span } from '../replay/index.ts';
 import type { Box, Update } from '../view/index.ts';
 
 const LONGEST = 80;
@@ -98,13 +98,18 @@ function lasting(ms: number): string {
 }
 
 /**
- * What the camera keeps in view: every place used so far, at its largest. It only ever grows,
- * so the camera only ever backs away. At the opening, `reveal` from 0 to 1 takes in the first islands one by one.
+ * What the camera keeps in view: every place used so far, at its largest. The camera only ever backs
+ * away, except when an island leaves for good: then its ground is let go. At the opening, `reveal` from 0 to 1 takes in the first islands one by one.
  */
 export function frameAt({ replay, first }: Film, step: number, reveal = 1): Box[] {
+  const left = new Set<string>();
   const seen = replay.scene.islands.flatMap(({ id, y }) => {
     const life = replay.islands[id];
     if (!life || life.spans[0]![0] > step) return [];
+    if (over(life.spans, step)) {
+      left.add(id);
+      return [];
+    }
     const sizes = life.sizes.filter(({ from }) => from <= step);
     return around(sizes.flatMap(({ x, z, w, d }) => [[x - w / 2, y, z - d / 2], [x + w / 2, y, z + d / 2]]));
   });
@@ -112,9 +117,19 @@ export function frameAt({ replay, first }: Film, step: number, reveal = 1): Box[
     const away = (b: Box) => Math.hypot(b.x - first.x, b.z - first.z);
     return seen.sort((a, b) => away(a) - away(b)).slice(0, 1 + Math.floor(reveal * seen.length));
   }
-  const bridges = replay.scene.bridges.filter(({ key }) => (replay.bridges[key]?.spans[0]?.[0] ?? Infinity) <= step);
+  const leads = new Map(replay.atlas.links.map(({ key, from, to }) => [key, [from, to]]));
+  const bridges = replay.scene.bridges.filter(({ key }) => {
+    const spans = replay.bridges[key]?.spans;
+    if (!spans?.length || spans[0]![0] > step) return false;
+    // A bridge that goes between islands that stay is no reason to move the camera.
+    const lost = leads.get(key)?.some((end) => left.has(end) || left.has(end.split('.')[0]!));
+    return !(lost && over(spans, step));
+  });
   return [...seen, ...bridges.map(({ points }) => around(points))];
 }
+
+/** Whether something was gone before this step and never comes back. */
+const over = (spans: Span[], step: number): boolean => (spans.at(-1)![1] ?? Infinity) < step;
 
 function around(points: number[][]): Box {
   const [xs, ys, zs] = [0, 1, 2].map((axis) => points.map((p) => p[axis]!)) as [number[], number[], number[]];

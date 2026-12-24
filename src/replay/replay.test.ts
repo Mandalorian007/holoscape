@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { assemble, firstMoved } from '../../scripts/replay/assemble.ts';
 import { readBlobs, readHistory } from '../../scripts/replay/history.ts';
@@ -290,11 +290,42 @@ test('the most specific path wins', () => {
   expect(definition('x = { a: t({\n  b: [1],\n}), c: 2 }', 'a')).toEqual(['a: t({', 'b: [1],', '})']);
 });
 
-test('the script runs with plain node', () => {
+test('the command adds a repo to the library, and leaves out lines with nothing behind them', () => {
   const r = repo();
   r.commit('all', { 'app/cart.ts': lines(1), 'api/orders.ts': lines(1) });
-  const [atlas, out] = [join(r.dir, 'shop.atlas'), join(r.dir, 'out.json')];
-  writeFileSync(atlas, SHOP);
-  execFileSync('node', [join(import.meta.dirname, '../../scripts/replay/build.ts'), r.dir, atlas, out], { stdio: 'pipe' });
-  expect((JSON.parse(readFileSync(out, 'utf8')) as Replay).steps).toHaveLength(1);
+  const home = mkdtempSync(join(tmpdir(), 'holoscape-'));
+  try {
+    const name = basename(r.dir);
+    mkdirSync(join(home, name));
+    writeFileSync(join(home, name, `${name}.atlas`), `# Shop: sells things\n${SHOP}\nattic\n  db old gone/*\n\nshop.cart -> attic.old\n`);
+    const said = execFileSync('node', [join(import.meta.dirname, '../../scripts/holoscape.ts'), r.dir, `--home=${home}`], { stdio: 'pipe' }).toString();
+    expect(said).toContain('attic.old has no files');
+    const read = (file: string) => JSON.parse(readFileSync(join(home, name, file), 'utf8'));
+    expect(read('about.json')).toMatchObject({ title: 'Shop', about: 'Sells things', steps: 1 });
+    for (const file of ['replay.json', 'tall.json']) expect((read(file) as Replay).atlas.domains.map((d) => d.id)).not.toContain('attic');
+  } finally {
+    rmSync(home, { recursive: true });
+  }
+});
+
+describe('languages', () => {
+  const link = (files: Record<string, string>) => {
+    const r = repo();
+    r.commit('all', { ...files, 'a/unrelated.md': 'x' });
+    return r.build('one\n  rules a a/*\ntwo\n  rules b b/*\none.a -> two.b\n').replay.bridges['one.a->two.b'];
+  };
+  test.each([
+    ['a package of the same repo', { 'a/x.ts': "import { go } from '@shop/b/fast';", 'b/package.json': '{"name":"@shop/b","exports":{"./fast":{"import":"./dist/fast.js"}}}', 'b/src/fast.ts': 'export const go = 1;' }],
+    ['a name from tsconfig', { 'a/x.ts': "import { go } from '#b/go';", 'tsconfig.json': '{"compilerOptions":{"paths":{"#b/*":["./b/*"]}}}', 'b/go.ts': 'export const go = 1;' }],
+    ['an index file in between', { 'a/x.ts': "import { go } from '../all/index.ts';", 'all/index.ts': "export { go } from '../b/go.ts';", 'b/go.ts': 'export const go = 1;' }],
+    ['Rust', { 'a/Cargo.toml': '[package]\nname = "a"', 'a/src/lib.rs': 'use std::fmt;\nuse my_b::{deep::Thing, other};', 'b/Cargo.toml': '[package]\nname = "my-b"', 'b/src/lib.rs': 'pub mod deep;', 'b/src/deep.rs': 'pub struct Thing;' }],
+    ['Python', { 'a/x.py': 'from b.tools import go\n', 'b/tools.py': 'def go(): pass\n' }],
+    ['C', { 'a/x.c': '#include "b/tools.h"\n', 'b/tools.h': 'void go(void);\n' }],
+  ])('a use is seen through %s', (_, files) => {
+    expect(link(files)).toMatchObject({ proof: { kind: 'import' } });
+  });
+
+  test('an index file does not prove a use of everything it passes on', () => {
+    expect(link({ 'a/x.ts': "import { stay } from '../all/index.ts';", 'all/index.ts': "export { go } from '../b/go.ts';\nexport const stay = 1;", 'b/go.ts': 'export const go = 1;' })).toMatchObject({ inferred: true });
+  });
 });

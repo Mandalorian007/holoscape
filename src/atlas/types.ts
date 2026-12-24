@@ -1,4 +1,4 @@
-export const KINDS = ['page', 'api', 'db', 'cache', 'job', 'live', 'auth', 'rules'] as const;
+export const KINDS = ['page', 'api', 'db', 'cache', 'job', 'live', 'auth', 'rules', 'engine', 'asset', 'tool'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** `outside` is a service the repo does not own; `unknown` is a kind we do not recognise. */

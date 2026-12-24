@@ -43,3 +43,8 @@ export function definition(text: string, symbol: string): string[] | undefined {
   }
   return text.slice(start.index, end + 1).split('\n').map((l) => l.trim()).filter(Boolean);
 }
+
+/** Whether people would call the file code, rather than a document, a setting or a picture. */
+export const isCode = (path: string): boolean =>
+  /\.([cm]?[jt]sx?|vue|svelte|astro|css|scss|less|html|py|rs|go|java|kt|swift|m|mm|c|h|cc|cpp|hpp|ino|cs|rb|php|lua|gd|dart|ex|exs|zig|sql|sh|zsh|glsl|wgsl|vert|frag)$/.test(path) &&
+  !/\.min\.|(^|\/)(vendor|node_modules|dist)\//.test(path);

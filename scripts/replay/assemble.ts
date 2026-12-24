@@ -4,9 +4,10 @@ import { layout, type Lock } from '../../src/layout/index.ts';
 import type { Scene } from '../../src/layout/types.ts';
 import { stateAt } from '../../src/replay/state.ts';
 import type { BridgeLife, FileChange, IslandLife, ItemChange, Proof, Replay, Span, Step } from '../../src/replay/types.ts';
-import { findProof, routesOf, type Source, type Target } from './evidence.ts';
+import { findProof, routesOf, type Target } from './evidence.ts';
 import type { Commit } from './history.ts';
-import { definition, ownerOf, rulesOf } from './paths.ts';
+import type { Source, Tree } from './imports.ts';
+import { definition, isCode, ownerOf, rulesOf } from './paths.ts';
 
 export interface Input {
   commits: Commit[];
@@ -25,9 +26,14 @@ export interface Report {
   /** File changes, one per file per step, and how many of those an item covers. */
   touches: number;
   covered: number;
+  /** The same for code alone, without documents, settings and pictures. */
+  code: { touches: number; covered: number };
   /** Paths no item covers, most touched first. */
   missed: { path: string; touches: number }[];
 }
+
+/** Files that say what the names of packages stand for. */
+export const MANIFEST = /(^|\/)(package\.json|tsconfig[^/]*\.json|Cargo\.toml)$/;
 
 /** One file through all its names. */
 interface File {
@@ -63,6 +69,7 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock, shap
   const symbols = [...nowRules, ...pastRules].filter((r) => r.symbol);
   const owner = (path: string, last: string) => ownerOf(pastRules, path) ?? ownerOf(nowRules, last) ?? ownerOf(nowRules, path);
 
+  const current = new Set(today.atlas.links.map((l) => l.key));
   const finalNames = followNames(commits);
   const files = new Map<string, File>();
   const itemsNow = new Map<string, Set<File>>();
@@ -70,7 +77,7 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock, shap
   const steps: Step[] = [];
   const itemSpans = new Map<string, Span[]>();
   const evidence = whole.atlas.links.map((link) => ({ link, proofs: [] as (Proof | undefined)[] }));
-  const report: Report = { problems, touches: 0, covered: 0, missed: [] };
+  const report: Report = { problems, touches: 0, covered: 0, code: { touches: 0, covered: 0 }, missed: [] };
   const missed = new Map<string, number>();
 
   commits.forEach((commit, step) => {
@@ -107,7 +114,10 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock, shap
       }
 
       const shared = symbols.some((r) => r.test.test(path) || r.test.test(last.path));
+      const code = isCode(path);
       report.touches++;
+      if (code) report.code.touches++;
+      if (code && (was || is || shared)) report.code.covered++;
       if (was || is || shared) report.covered++;
       else {
         uncovered++;
@@ -143,7 +153,11 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock, shap
 
   function gatherProofs(step: number, alive: Set<string>): void {
     const source = (f: File | undefined): Source | undefined => f && { path: f.path, text: blobs.get(f.blob) ?? '' };
-    const tree = { get: (path: string) => source(files.get(path)) };
+    let manifests: Source[] | undefined;
+    const tree: Tree = {
+      get: (path) => source(files.get(path)),
+      manifests: () => (manifests ??= [...files.values()].filter((f) => MANIFEST.test(f.path)).map((f) => source(f)!)),
+    };
     const sourcesOf = (key: string) => [...(itemsNow.get(key) ?? [])].map((f) => source(f)!);
     let routes: ReturnType<typeof routesOf> | undefined;
     const target = (key: string): Target => {
@@ -158,11 +172,13 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock, shap
     };
     const there = (key: string) => alive.has(key) || key.startsWith('outside.');
     for (const { link, proofs } of evidence) {
-      if (there(link.from) && there(link.to)) proofs[step] = findProof(tree, sourcesOf(link.from), target(link.to));
+      if (!there(link.from) || !there(link.to)) continue;
+      // A bridge on today's map stays once it is there, so nothing more has to be looked up.
+      const before = current.has(link.key) ? proofs[step - 1] : undefined;
+      proofs[step] = before ?? findProof(tree, sourcesOf(link.from), target(link.to));
     }
   }
 
-  const current = new Set(today.atlas.links.map((l) => l.key));
   const bridges = Object.fromEntries(
     evidence.map(({ link, proofs }) => [link.key, bridgeLife(link, proofs, itemSpans, current.has(link.key), steps.length)]),
   );

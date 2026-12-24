@@ -30,11 +30,30 @@ const git = (repo: string, args: string[], input?: string): Buffer =>
   execFileSync('git', ['-C', repo, '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', ...args], {
     input,
     maxBuffer: 2 ** 30,
+    stdio: ['pipe', 'pipe', 'pipe'],
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1' },
   });
 
+/** The branch everything ends up on: the one the remote names, else main or master, else whatever is checked out. */
+export function mainBranch(repo: string): string {
+  const exists = (ref: string) => {
+    try {
+      return !!git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).length;
+    } catch {
+      return false;
+    }
+  };
+  let remote = '';
+  try {
+    remote = git(repo, ['rev-parse', '--abbrev-ref', 'origin/HEAD']).toString().trim().replace(/^origin\//, '');
+  } catch {}
+  const branch = [remote, 'main', 'master', 'HEAD'].find((b) => b && exists(b));
+  if (!branch) throw new Error('There are no commits yet');
+  return branch;
+}
+
 /** The branch's first-parent history, oldest first. A merge counts as one step holding everything it brought in. */
-export function readHistory(repo: string, branch = 'main'): Commit[] {
+export function readHistory(repo: string, branch = mainBranch(repo)): Commit[] {
   const format = '--format=%x01%H%x00%cI%x00%s';
   const log = git(repo, ['log', '--first-parent', '-m', '--reverse', '-M', '--raw', '--numstat', '--no-abbrev', format, branch, '--']);
   return log.toString('utf8').split('\x01').slice(1).map((entry) => {

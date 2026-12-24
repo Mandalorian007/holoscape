@@ -4,7 +4,18 @@ See your codebase come alive. An agent keeps one small text file up to date, the
 
 ![The film's food delivery app: glass islands for each domain, joined by bridges](docs/prototype/stills/3-whole-system.jpg)
 
-*A still from the scripted concept film. Nothing is built yet.*
+*A still from the scripted concept film. The replay player below is built; live view is not.*
+
+## Watch a repo's history
+
+```sh
+pnpm install
+pnpm build
+pnpm holoscape ../some-repo   # an agent drafts the map, then the history is read
+pnpm serve 4620               # http://127.0.0.1:4620 lists every repo you have added
+```
+
+The first run asks Claude Code (`claude`) to read the repo and write its atlas, so parts of the code are sent to the model. `.env` files and keys are off limits to it. The repo itself is never changed. Everything lands in `local/<name>/`, which git ignores. Later runs keep the map and take seconds; `--redraw` asks for a new one.
 
 ## Docs
 
