@@ -5,6 +5,7 @@ import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { defaultHome } from './library.ts';
+import type { About } from '../replay/types.ts';
 import { watchRepo, type Watcher } from './watch.ts';
 
 export interface ServeOptions {
@@ -84,7 +85,7 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
   function follow(name: string, repo: string, visitor: ServerResponse): void {
     visitor.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     const lockIn = (file: string) => (JSON.parse(fresh(join(home, name, file)).plain.toString()) as { lock: unknown }).lock;
-    const { title } = JSON.parse(fresh(join(home, name, 'about.json')).plain.toString()) as { title: string };
+    const { title, grows } = JSON.parse(fresh(join(home, name, 'about.json')).plain.toString()) as About;
     tell([visitor], 'hello', { title, locks: { wide: lockIn('replay.json'), tall: lockIn('tall.json') } });
     let entry: Watched | undefined = watched.get(name);
     if (!entry) {
@@ -93,6 +94,7 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
         visitors,
         watcher: watchRepo(repo, {
           map: join(home, name, `${name}.atlas`),
+          ...(grows && { grow: true }),
           onChange: (live) => {
             delete made.trouble;
             tell(visitors, 'live', live);

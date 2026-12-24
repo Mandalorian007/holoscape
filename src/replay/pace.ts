@@ -15,7 +15,8 @@ const WEEK = 7 * 24 * 3600 * 1000;
 /** Small commits rush by and moments that change the architecture linger. Pass `seconds` for an exact length. */
 export function pace(replay: Replay, seconds?: number): Pace {
   const moments = (lives: Span[][]) => new Set(lives.flat(2).filter((n) => n !== undefined));
-  const domains = moments(replay.atlas.domains.map((d) => replay.islands[d.id]?.spans ?? []));
+  const ids = replay.frames ? Object.keys(replay.islands) : replay.atlas.domains.map((d) => d.id);
+  const domains = moments(ids.map((id) => replay.islands[id]?.spans ?? []));
   const items = moments(Object.values(replay.items));
   const bridges = moments(Object.values(replay.bridges).map((b) => b.spans));
 

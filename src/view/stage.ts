@@ -126,6 +126,33 @@ export class Stage {
     for (const s of scene.causeways) this.setCauseway(s);
   }
 
+  /** Gives things their new names before the next `set`, so that they are recognized. Bridges are drawn again. */
+  rename(names: Readonly<Record<string, string>>): void {
+    const from = new Map(Object.entries(names).map(([to, old]) => [old, to]));
+    const island = (id: string) => {
+      const [domain = '', part] = id.split('#');
+      const to = id.startsWith('outside.') ? id : from.get(domain);
+      return to && (part ? `${to}#${part}` : to);
+    };
+    const [islands, items] = [[...this.islands], [...this.items]];
+    // Two names may trade places, so everything is taken out first. What has no new name leaves under its old one.
+    this.islands.clear();
+    this.items.clear();
+    const put = <T>(map: Map<string, T>, key: string, o: T) => map.set(map.has(key) ? `${key} (before)` : key, o);
+    for (const [id, o] of islands) {
+      const to = island(id);
+      if (to) this.islands.set(to, Object.assign(o, { id: to, domain: to.split('#')[0]! }));
+    }
+    for (const [key, o] of items) {
+      const to = key.startsWith('outside.') ? key : from.get(key);
+      if (to) this.items.set(to, Object.assign(o, { key: to, island: island(o.island) ?? o.island }));
+    }
+    for (const [id, o] of islands) if (!island(id)) put(this.islands, id, o);
+    for (const [key, o] of items) if (!key.startsWith('outside.') && !from.has(key)) put(this.items, key, o);
+    for (const map of [this.bridges, this.causeways]) map.clear();
+    this.version++;
+  }
+
   private setIsland(s: PlacedIsland): void {
     const to = [s.x, s.y, s.z, s.w, s.d];
     const old = this.islands.get(s.id);

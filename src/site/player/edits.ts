@@ -45,8 +45,13 @@ export interface Edit {
 
 /** Everything done to these items up to a step, the latest first. */
 export function editsOf(replay: Replay, items: ReadonlySet<string>, step: number): Edit[] {
-  return replay.steps
-    .slice(0, step + 1)
-    .flatMap(({ changes }, i) => changes.flatMap(([item, , , , files]) => (items.has(item) && files?.length ? [{ step: i, item, files }] : [])))
-    .reverse();
+  const edits: Edit[] = [];
+  // From the latest back, so that a part can be followed through the names it had before.
+  let names = new Map([...items].map((key) => [key, key]));
+  for (let i = step; i >= 0; i--) {
+    const { changes, tidy } = replay.steps[i] ?? { changes: [] };
+    for (const [key, , , , files] of changes.toReversed()) if (names.has(key) && files?.length) edits.push({ step: i, item: names.get(key)!, files });
+    if (tidy) names = new Map([...names].flatMap(([then, now]) => (tidy.renamed[then] ? [[tidy.renamed[then], now]] : [])));
+  }
+  return edits;
 }

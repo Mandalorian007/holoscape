@@ -1,4 +1,4 @@
-import { captionAt, pace, stateAt, type Pace, type Replay, type ReplayState, type Span } from './index.ts';
+import { captionAt, frameOf, pace, renamesBetween, stateAt, type Pace, type Replay, type ReplayState, type Span } from './index.ts';
 import type { Box, Update } from '../view/index.ts';
 
 const LONGEST = 80;
@@ -34,12 +34,12 @@ export interface Film {
 
 export function filmOf(replay: Replay): Film {
   const natural = pace(replay);
-  const { domains } = replay.atlas;
-  const colors = new Map(replay.scene.islands.map((i) => [i.id, i.color]));
+  const domains = replay.frames ? Object.keys(replay.islands).filter((id) => !/#|^outside\./.test(id)).map((id) => ({ id })) : replay.atlas.domains;
+  const colors = new Map([...(replay.frames ?? []), replay].flatMap(({ scene }) => scene.islands.map((i) => [i.id, i.color])));
   const marks = replay.steps.flatMap((_, step) => {
     const caption = captionAt(replay, step);
     if (!caption) return [];
-    const moving = domains.filter(({ id }) => replay.islands[id]?.spans.some((span) => span.includes(step)));
+    const moving = replay.steps[step]!.tidy ? [] : domains.filter(({ id }) => replay.islands[id]?.spans.some((span) => span.includes(step)));
     return [{ step, caption, colors: moving.map(({ id }) => colors.get(id) ?? 0) }];
   });
   const gaps = new Map<number, string>();
@@ -64,7 +64,7 @@ export function filmOf(replay: Replay): Film {
     marks,
     gaps,
     opening: timing.starts[birth(first)] ?? 0,
-    first: replay.scene.islands.find(({ id }) => id === first),
+    first: (replay.frames?.[0] ?? replay).scene.islands.find(({ id }) => id === first),
   };
 }
 
@@ -75,9 +75,11 @@ export const lengthOf = ({ pace }: Film, speed: number): number => pace.seconds 
 export const revealAt = ({ opening }: Film, time: number): number => Math.min(1, Math.max(0, time - opening) / OPENING);
 
 /** What the view shows of a state. `over` is the end of the film, which is at rest. */
-export function pictureOf({ replay, largest }: Film, { scene, items }: ReplayState, over: boolean): Update {
+export function pictureOf({ replay, largest }: Film, { step, atlas, scene, items }: ReplayState, over: boolean, before = step): Update {
+  const renamed = renamesBetween(replay, before, step);
   return {
-    atlas: replay.atlas,
+    atlas,
+    ...(renamed && { renamed }),
     scene,
     // Squared, so what is being worked on now stands out from what was.
     activity: new Map(over ? [] : [...items].map(([key, { heat }]) => [key, heat ** 2])),
@@ -102,6 +104,13 @@ function lasting(ms: number): string {
  * away, except when an island leaves for good: then its ground is let go. At the opening, `reveal` from 0 to 1 takes in the first islands one by one.
  */
 export function frameAt({ replay, first }: Film, step: number, reveal = 1): Box[] {
+  if (replay.frames) {
+    const scene = frameOf(replay, step)?.scene;
+    const near = (b: Box) => (first ? Math.hypot(b.x - first.x, b.z - first.z) : 0);
+    const islands: Box[] = (scene?.islands ?? []).toSorted((a, b) => near(a) - near(b));
+    if (reveal < 1) return islands.slice(0, 1 + Math.floor(reveal * islands.length));
+    return [...islands, ...(scene?.bridges ?? []).map(({ points }) => around(points))];
+  }
   const left = new Set<string>();
   const seen = replay.scene.islands.flatMap(({ id, y }) => {
     const life = replay.islands[id];

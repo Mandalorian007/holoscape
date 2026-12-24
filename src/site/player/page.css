@@ -103,7 +103,7 @@ main {
   position: absolute;
   left: 20px;
   top: 4px;
-  width: 350px;
+  width: 372px;
   border: 1px solid #1d3247;
   border-radius: 10px;
   background: #0a121ddd;
@@ -302,6 +302,10 @@ footer {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+/* The map was put in order. */
+#marks .tidy {
+  border: 1.5px solid #9db6cc;
 }
 #scrubber {
   height: 62px;

@@ -1,6 +1,7 @@
+import type { Atlas } from '../atlas/types.ts';
 import type { Scene } from '../layout/types.ts';
 import { displayName } from '../atlas/names.ts';
-import type { ChangeKind, Replay, Span } from './types.ts';
+import type { ChangeKind, Frame, Replay, Span } from './types.ts';
 
 export interface ItemState {
   /** Lines in its files at this step. */
@@ -15,6 +16,8 @@ export interface ReplayState {
   step: number;
   date?: string;
   subject?: string;
+  /** The map as it is at this step. */
+  atlas: Atlas;
   /** Only what is alive, at the same places in every frame. */
   scene: Scene;
   /** Every living item, by key. */
@@ -26,6 +29,22 @@ export interface ReplayState {
 export const aliveAt = (spans: Span[] | undefined, step: number): boolean =>
   !!spans?.some(([born, gone]) => born <= step && (gone === undefined || step < gone));
 
+/** What each part and domain at one step was called at an earlier one, if the map was put in order between them. */
+export function renamesBetween({ steps }: Replay, before: number, step: number): Record<string, string> | undefined {
+  let names: Record<string, string> | undefined;
+  for (let i = Math.max(0, before + 1); i <= step; i++) {
+    const { renamed } = steps[i]!.tidy ?? {};
+    if (!renamed) continue;
+    const older = names;
+    names = older ? Object.fromEntries(Object.entries(renamed).flatMap(([now, then]) => (older[then] ? [[now, older[then]]] : []))) : renamed;
+  }
+  return names;
+}
+
+/** The map in force at a step, when it changes over time. */
+export const frameOf = (replay: Replay, step: number): Frame | undefined => replay.frames?.findLast((f) => f.from <= step);
+
+const EMPTY: Scene = { islands: [], items: [], bridges: [], causeways: [] };
 const COOLING = 0.8;
 
 /** The frame after `step` landed. Step -1 is the empty map before the first commit. Pure, and cheap enough to scrub. */
@@ -35,7 +54,15 @@ export function stateAt(replay: Replay, step: number): ReplayState {
 
   const items = new Map<string, ItemState>();
   const now: ReplayState['now'] = new Map();
-  steps.slice(0, step + 1).forEach(({ changes }, i) => {
+  steps.slice(0, step + 1).forEach(({ changes, tidy }, i) => {
+    if (tidy) {
+      const old = new Map(items);
+      items.clear();
+      for (const [key, lines] of Object.entries(tidy.lines)) {
+        const was = old.get(tidy.renamed[key] ?? '');
+        items.set(key, { lines, touched: was?.touched ?? 1, heat: was?.heat ?? 0 });
+      }
+    }
     for (const [key, kind, added, removed] of changes) {
       const was = kind === 'born' ? undefined : items.get(key);
       const push = Math.min(1, 0.25 + Math.log2(1 + added + removed) / 12);
@@ -53,10 +80,12 @@ export function stateAt(replay: Replay, step: number): ReplayState {
   for (const [id, { spans }] of Object.entries(islands)) note(id, spans);
   for (const [key, { spans }] of Object.entries(bridges)) note(key, spans);
 
+  const frame = frameOf(replay, step);
   return {
     step,
+    atlas: replay.frames ? (frame?.atlas ?? { domains: [], outside: [], links: [] }) : replay.atlas,
     ...(steps[step] && { date: steps[step].date, subject: steps[step].subject }),
-    scene: {
+    scene: replay.frames ? (frame?.scene ?? EMPTY) : {
       islands: scene.islands
         .filter(({ id }) => live(islands[id]?.spans))
         .map((island) => {
@@ -80,7 +109,8 @@ const list = (names: string[], most = 3): string => {
 
 /** Domains that appear or disappear at a step. Annexes and outside services do not count. */
 function domainsMoving(replay: Replay, step: number) {
-  const lives = replay.atlas.domains.map(({ id }) => ({ id, spans: replay.islands[id]?.spans ?? [] }));
+  const ids = replay.frames ? Object.keys(replay.islands).filter((id) => !/#|^outside\./.test(id)) : replay.atlas.domains.map((d) => d.id);
+  const lives = ids.map((id) => ({ id, spans: replay.islands[id]?.spans ?? [] }));
   return {
     born: lives.filter(({ spans }) => spans.some(([born]) => born === step)),
     gone: lives.filter(({ spans }) => spans.some(([, gone]) => gone === step)),
@@ -89,6 +119,14 @@ function domainsMoving(replay: Replay, step: number) {
 
 /** One line for a step where a domain appears or disappears; otherwise nothing. */
 export function captionAt(replay: Replay, step: number): string | undefined {
+  const tidy = replay.steps[step]?.tidy;
+  if (tidy) {
+    const names = Object.entries(tidy.renamed).filter(([to]) => !to.includes('.'));
+    const changed = names.filter(([to, from]) => to !== from).map(([to, from]) => `${displayName(from)} is now ${displayName(to)}`);
+    const ids = frameOf(replay, step)!.atlas.domains.map((d) => d.id).filter((id) => !tidy.renamed[id]);
+    const fresh = ids.length ? [`New: ${list(ids.map(displayName), 9)}`] : [];
+    return ['Map put in order', ...(changed.length ? [list(changed, 3)] : []), ...fresh].join('. ');
+  }
   const { born, gone } = domainsMoving(replay, step);
   const back = born.filter(({ spans }) => spans[0]![0] < step);
   const fresh = born.filter((d) => !back.includes(d));

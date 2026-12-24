@@ -11,6 +11,8 @@ export const REPO_MAP = 'holoscape.atlas';
 export interface WatchOptions {
   /** Map file to use when the repo has no `holoscape.atlas` of its own. */
   map?: string;
+  /** Gives work that is near no domain one of its own, instead of showing it as unmapped. */
+  grow?: boolean;
   /** Hears of every difference, and of the state at the start. */
   onChange: (live: Live) => void;
   /** Hears of trouble, such as a repo that is gone. Watching goes on. */
@@ -164,7 +166,7 @@ async function baseOf(repo: string, branch: string, oid: string): Promise<Base> 
  * Follows the work in a repo and all its worktrees: what is uncommitted, and what is committed but not on the
  * main branch. Everything comes from git and the files themselves. The repo is only read.
  */
-export function watchRepo(repo: string, { map, onChange, onError = () => {} }: WatchOptions): Watcher {
+export function watchRepo(repo: string, { map, grow = false, onChange, onError = () => {} }: WatchOptions): Watcher {
   let latest: Live | undefined;
   let said = '';
   let trouble = '';
@@ -263,7 +265,7 @@ export function watchRepo(repo: string, { map, onChange, onError = () => {} }: W
       if (base.files.has(path) && !base.texts.has(path) && !secret(path)) base.texts.set(path, await git(repo, ['show', `${base.oid}:${path}`]));
     }
 
-    const live = assembleLive({ now: Date.now(), atlas, files: base.files, read: base.read, lanes: present });
+    const live = assembleLive({ now: Date.now(), atlas, files: base.files, read: base.read, lanes: present, grow });
     if (closed) return;
     latest = live;
     trouble = '';

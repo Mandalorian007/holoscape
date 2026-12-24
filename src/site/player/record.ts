@@ -93,8 +93,9 @@ export async function record(film: Film, { speed, legend, signal, progress }: Re
       const frame = frameAt(film, step, revealAt(film, time));
       const now = `${step} ${frame.length} ${over}`;
       if (now !== shown) {
+        const before = state?.step;
         if (state?.step !== step) state = stateAt(film.replay, step);
-        view.update({ ...pictureOf(film, state, over), frame, jump: i === 0, speed: BUILD * speed });
+        view.update({ ...pictureOf(film, state, over, before), frame, jump: i === 0, speed: BUILD * speed });
         shown = now;
       }
       view.note(over ? [] : notesDuring(film.replay, film.pace, time, speed, 5));

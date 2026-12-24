@@ -29,7 +29,7 @@ export class Details {
     this.element.hidden = !signature;
     if (!key || !state) return;
 
-    const { atlas, scene } = this.replay;
+    const { atlas, scene } = state;
     const domain = atlas.domains.find((d) => d.id === scene.islands.find((i) => i.id === key)?.domain);
     const item: Item | undefined = [...atlas.domains.flatMap((d) => d.items), ...atlas.outside].find((i) => i.key === key);
     const items = new Set(domain ? domain.items.map((i) => i.key) : [key]);

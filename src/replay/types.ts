@@ -21,6 +21,13 @@ export interface Step {
   changes: ItemChange[];
   /** How many files it touched that no item covers. */
   uncovered?: number;
+  /** Not a commit: the map was named or regrouped here. */
+  tidy?: {
+    /** For each part and domain, what it was called before. Those left out are new. */
+    renamed: Record<string, string>;
+    /** Lines in each part from here on. */
+    lines: Record<string, number>;
+  };
 }
 
 export interface IslandLife {
@@ -43,6 +50,14 @@ export interface BridgeLife {
   inferred?: true;
 }
 
+/** The map from a step on, for one that grows with the work. */
+export interface Frame {
+  from: number;
+  atlas: Atlas;
+  scene: Scene;
+  renamed?: Record<string, string>;
+}
+
 /** A repo's history, ready to play. Plain JSON. */
 export interface Replay {
   version: 1;
@@ -60,6 +75,8 @@ export interface Replay {
   bridges: Record<string, BridgeLife>;
   /** Oldest first. */
   steps: Step[];
+  /** For a map that grows with the work. Then `atlas` and `scene` are the last of these, and places may change between them. */
+  frames?: Frame[];
 }
 
 /** What the library shows of a replay before opening it. */
@@ -71,4 +88,6 @@ export interface About {
   to: string;
   steps: number;
   domains: number;
+  /** Its map grew with the work, so live work that is new gets a domain of its own as well. */
+  grows?: true;
 }

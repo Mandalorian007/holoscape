@@ -1,5 +1,5 @@
 import './page.css';
-import { stateAt, stepAt, type About, type Replay, type ReplayState } from '../../replay/index.ts';
+import { renamesBetween, stateAt, stepAt, type About, type Replay, type ReplayState } from '../../replay/index.ts';
 import { filmTheme as theme, mount } from '../../view/index.ts';
 import { Chart } from './chart.ts';
 import { Details } from './details.ts';
@@ -67,18 +67,22 @@ function start(replay: Replay, tall: boolean): void {
   function show(jump: boolean): void {
     if (!kept) key.open = roomy && time <= LEGEND;
     const { step } = stepAt(film.pace, time);
+    const was = shown;
+    const renamed = jump ? undefined : renamesBetween(replay, was.step, step);
+    if (picked && renamed) picked = Object.keys(renamed).find((now) => renamed[now] === picked) ?? null;
     if (jump) opening = time <= film.opening;
-    const home = picked && (replay.scene.items.find((i) => i.key === picked)?.island ?? picked);
+    const home = picked && ((state?.scene ?? replay.scene).items.find((i) => i.key === picked)?.island ?? picked);
     const near = state?.scene.islands.find((i) => i.id === home);
     const frame = near ? [near] : frameAt(film, step, opening ? revealAt(film, time) : 1);
     const over = time >= seconds;
-    if (step !== shown.step || frame.length !== shown.framed || over !== shown.over || picked !== shown.picked) {
+    // Set first: the view may answer by dropping its selection, which ends up here again.
+    shown = { step, framed: frame.length, over, picked };
+    if (step !== was.step || frame.length !== was.framed || over !== was.over || picked !== was.picked) {
       if (state?.step !== step) state = stateAt(replay, step);
-      view.update({ ...pictureOf(film, state, over), frame, jump, speed: BUILD * speed });
+      view.update({ ...pictureOf(film, state, over, jump ? step : was.step), frame, jump, speed: BUILD * speed });
     }
     // Playback can pass several steps in one frame. None of their announcements is lost.
-    if (jump || step !== shown.step) announce(jump ? step : shown.step + 1, step, jump);
-    shown = { step, framed: frame.length, over, picked };
+    if (jump || step !== was.step) announce(jump ? step : was.step + 1, step, jump);
     note();
     details.draw(picked, state);
     tell(step, jump);
@@ -213,6 +217,7 @@ function start(replay: Replay, tall: boolean): void {
     button.type = 'button';
     button.title = mark.caption;
     button.setAttribute('aria-label', mark.caption);
+    if (!mark.colors.length) button.append(Object.assign(document.createElement('i'), { className: 'tidy' }));
     button.append(
       ...mark.colors.map((slot) => {
         const dot = document.createElement('i');
@@ -229,7 +234,7 @@ function start(replay: Replay, tall: boolean): void {
   function placeMarks(width: number): void {
     const at = film.marks.map(({ step }) => (starts[step]! / seconds) * width);
     marks.forEach((button, i) => {
-      const dots = film.marks[i]!.colors.length * 10;
+      const dots = Math.max(1, film.marks[i]!.colors.length) * 10;
       const x = Math.max(dots / 2, Math.min(width - dots / 2, at[i]!));
       const room = Math.min(THUMB / 2, ...[at[i - 1], at[i + 1]].flatMap((o) => (o === undefined ? [] : [Math.abs(o - x) / 2])));
       const half = Math.max(room, 5);
@@ -255,7 +260,12 @@ function start(replay: Replay, tall: boolean): void {
     play(false);
   });
 
-  drawLegend(find('#legend div'), replay);
+  // A growing map uses kinds that may be gone by the end.
+  drawLegend(find('#legend div'), {
+    atlas: replay.frames
+      ? { domains: replay.frames.flatMap((f) => f.atlas.domains), outside: replay.frames.flatMap((f) => f.atlas.outside), links: replay.frames.flatMap((f) => f.atlas.links) }
+      : replay.atlas,
+  });
   find<HTMLElement>('#legend summary').addEventListener('click', () => (kept = true));
 
   // A video is always wide, whatever screen it is made on.

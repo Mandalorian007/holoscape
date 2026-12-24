@@ -32,6 +32,8 @@ export interface Update {
   activity?: ReadonlyMap<string, number>;
   /** How large each item is, 0 to 1, by key. Larger ones stand taller. */
   sizes?: ReadonlyMap<string, number>;
+  /** Parts and domains that only changed their name or group: what each was called before. They move instead of leaving and coming back. */
+  renamed?: Readonly<Record<string, string>>;
   /** Items without code yet, by key. They are drawn as outlines. */
   ghosts?: ReadonlySet<string>;
   /** Places the camera keeps in view. The islands of the scene when left out. */
@@ -292,6 +294,14 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   return {
     update(next) {
       ({ atlas, scene, speed = 1 } = next);
+      const { renamed } = next;
+      if (renamed) {
+        stage.rename(renamed);
+        // What is selected only has another name, so nobody needs to hear of it.
+        const [domain, part] = (selected ?? '').split('#');
+        const now = Object.keys(renamed).find((key) => renamed[key] === domain);
+        if (now && selected && !selected.startsWith('outside.')) selected = part ? `${now}#${part}` : now;
+      }
       stage.set(atlas, scene, theme.motion, next.activity, next.sizes, next.ghosts);
       camera.headroom = next.sizes ? RISE * 0.7 : 0;
       camera.frame(next.frame ?? scene.islands);
