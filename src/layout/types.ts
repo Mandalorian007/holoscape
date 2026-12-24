@@ -12,7 +12,11 @@ export interface PlacedIsland {
   z: number;
   w: number;
   d: number;
+  /** Slot 0 to 7 in the theme's domain colors, kept for life. Ignored for outside services. */
+  color: number;
 }
+
+export const COLOR_SLOTS = 8;
 
 export interface PlacedItem {
   key: string;
