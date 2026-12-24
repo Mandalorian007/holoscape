@@ -47,6 +47,22 @@ export const options: AddOptions = { home: '.' };
   run(join(root, 'node_modules/.bin/tsc'), ['-p', '.']);
   expect('the types check in a strict project', true);
 
+  // So does every example in the docs. What an example takes for granted is declared here.
+  put('given.d.ts', `import type { Atlas, Live, Lock, Replay, Scene } from 'holoscape';
+import type { View } from 'holoscape/view';
+declare global {
+  const text: string, newText: string, element: HTMLElement, toggle: HTMLButtonElement, view: View;
+  const atlas: Atlas, scene: Scene, lock: Lock, replay: Replay, live: Live | undefined, ahead: number, repo: string, atlasText: string;
+  const layout: typeof import('holoscape').layout, parseAtlas: typeof import('holoscape').parseAtlas;
+  function send(event: string, what: unknown): void;
+}
+`);
+  const examples = ['README.md', 'docs/embedding.md'].flatMap((file) => [...readFileSync(join(root, file), 'utf8').matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]));
+  const files = examples.map((code, i) => (put(`example-${i}.ts`, `${code}\nexport {};\n`), `example-${i}.ts`));
+  put('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: 'NodeNext', target: 'ES2023', lib: ['ES2023', 'DOM', 'DOM.Iterable'], types: ['node'], typeRoots: [join(root, 'node_modules/@types')] }, files: ['given.d.ts', ...files] }));
+  run(join(root, 'node_modules/.bin/tsc'), ['-p', '.']);
+  expect(`the ${files.length} examples in the docs check too`, files.length > 8);
+
   // A repo and a map, no model.
   const repo = join(away, 'my-shop');
   for (const folder of ['app', 'db']) mkdirSync(join(repo, folder), { recursive: true });
@@ -109,6 +125,44 @@ export const options: AddOptions = { home: '.' };
   server = await preview({ root: away, configFile: false, logLevel: 'error', preview: { port: 0, host: '127.0.0.1' } });
   await visit(`http://127.0.0.1:${server.httpServer.address().port}/`, '#map canvas[aria-label]');
   expect('a built site shows a map', true);
+  await server.close();
+
+  // The example that puts history and live on one map, with a real replay and real open work.
+  put('my-shop/app/open.ts', 'export {};\n');
+  put('follow.mjs', `import { writeFileSync } from 'node:fs';
+import { followRepo } from 'holoscape/node';
+const follower = followRepo('my-shop', { home: 'followed', ai: false, onChange: (live) => {
+  if (!live.places) return;
+  writeFileSync('live.json', JSON.stringify(live));
+  follower.close();
+} });
+`);
+  run('node', ['follow.mjs']);
+  const layered = examples.find((code) => code.includes('isLive'));
+  const imports = layered.split('\n')[0];
+  put('main.js', `${imports}
+import { mount } from 'holoscape/view';
+import replay from './followed/my-shop/replay.json';
+import live from './live.json';
+const view = mount(document.getElementById('map'));
+const toggle = document.body.appendChild(document.createElement('button'));
+const ahead = 0;
+${layered.slice(imports.length)}
+draw();
+`);
+  server = await createServer({ root: away, configFile: false, logLevel: 'error', server: { port: 0, host: '127.0.0.1', watch: null } });
+  await server.listen();
+  const both = await browser.newPage();
+  const trouble = [];
+  both.on('pageerror', (e) => trouble.push(e.message));
+  await both.goto(`http://127.0.0.1:${server.httpServer.address().port}/`);
+  const tag = both.getByText('open.ts');
+  await tag.waitFor({ timeout: 30_000 });
+  await both.click('body > button');
+  await tag.waitFor({ state: 'hidden' });
+  await both.click('body > button');
+  await tag.waitFor();
+  expect('the docs example switches between history and live', !trouble.length);
 } finally {
   opened?.kill();
   await browser?.close();

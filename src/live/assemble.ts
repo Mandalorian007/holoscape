@@ -87,6 +87,7 @@ export function assembleLive({ now, atlas: text, files: base, read, lanes, grows
 
   const loose = grows === undefined ? settle(homeless, mapped, atlas) : growInto(atlas, homeless, mapped, base, grows);
   for (const { file } of homeless) for (const key of file.items) count(key, file.added - file.removed);
+  if (grows !== undefined) prune(atlas, new Set([...alive, ...Object.keys(loose), ...placed.flatMap((l) => l.files.flatMap((f) => f.items))]));
   const known = itemsOf(atlas).map((i) => i.key);
   return {
     version: 1,
@@ -96,10 +97,18 @@ export function assembleLive({ now, atlas: text, files: base, read, lanes, grows
     ...(grows !== undefined && { grows: true as const }),
     atlas,
     loose,
-    planned: known.filter((key) => !alive.has(key) && !(key in loose)),
+    planned: grows === undefined ? known.filter((key) => !alive.has(key) && !(key in loose)) : [],
     lines: Object.fromEntries(known.map((key) => [key, Math.max(0, lines.get(key) ?? 0)])),
     lanes: placed,
   };
+}
+
+/** On a map that grows nothing is planned: a part whose code is gone everywhere is only there for the history. */
+function prune(atlas: Atlas, there: ReadonlySet<string>): void {
+  const gone = new Set(itemsOf(atlas).flatMap((i) => (there.has(i.key) ? [] : [i.key])));
+  for (const domain of atlas.domains) domain.items = domain.items.filter((i) => !gone.has(i.key));
+  atlas.domains = atlas.domains.filter((d) => d.items.length);
+  atlas.links = atlas.links.filter((l) => !gone.has(l.from) && !gone.has(l.to));
 }
 
 const groundOf = (atlas: Atlas): Ground[] => atlas.domains.map((d) => ({ id: d.id, parts: d.items.map(({ id, kind, paths }) => ({ id, kind: kind as Kind, paths: [...paths] })) }));

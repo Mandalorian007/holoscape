@@ -42,7 +42,7 @@ Any of them can be reversed.
 
 ## Any repo, 2026-12-23
 
-- **An agent drafts the map and a checker checks it.** The agent can only read. Problems the checker finds go back to it, for up to three rounds. A person can edit the result, and later runs keep it.
+- *(Replaced on 2026-12-24 by the map that grows by itself.)* **An agent drafts the map and a checker checks it.** The agent can only read. Problems the checker finds go back to it, for up to three rounds. A person can edit the result, and later runs keep it.
 - **One home page lists every repo.** The server reads the library folder fresh, so a new repo shows up without a restart.
 - **Layout aims for the shape of the screen.** Deep systems used to come out as a tall tower. The price is a few more crossings on the business sample (66 to 77).
 - **The camera lets go of ground that is empty for good.** Otherwise it only backs away, so places stay put.
@@ -61,12 +61,31 @@ Any of them can be reversed.
 - **Git is the only source.** No agent hooks. Uncommitted work is the main signal, and work that is committed but not merged is a quieter one.
 - **Ask git every second instead of listening for file events.** On a Mac the events came 17 seconds late in a test, and on Linux they need a listener per folder. `git status` took 20 to 50 ms on repos of up to 2,000 files.
 - **One lane per worktree.** It is the one kind of *who* that git knows.
-- **The map belongs in the repo,** as `holoscape.atlas`. A branch that adds a part adds its line too, and the live map is the main branch's plus what the worktrees add.
-- **Code on no line still shows up.** It gets a part of its own near its neighbors, or on an island called Unmapped. That part is never written to the map: people or agents do that.
+- *(Now only for a map someone wrote.)* **The map belongs in the repo,** as `holoscape.atlas`. A branch that adds a part adds its line too, and the live map is the main branch's plus what the worktrees add.
+- **Code on no line still shows up.** It gets a part of its own near its neighbors, or on an island called Unmapped. On a written map that part is never added: people or agents do that.
 - **A line without code is a plan.** It is drawn as an outline, where checking used to drop it.
 - **The feed is a whole state, not a list of events.** A visitor who comes late or loses the connection needs nothing else.
 
+## The map grows by itself, 2026-12-24
+
+The owner compared a written map and a self-growing one of the same repo, and chose the second. Keeping a file current is awkward in a young project that changes by the hour.
+
+- **Growing is the default for every repo.** A written map is still used when there is one, and then nothing on it is renamed.
+- **Folders place new code at once, a model names it later.** Work has to show up within a second, and names can wait.
+- **Names only change at quiet moments.** Twenty minutes without a commit, and enough that is new. A map that is renamed while you watch cannot be learned.
+- **The model sees names and numbers, and no code.** Paths, line counts, uses between parts, commit subjects and the README turned out to be enough for good names. It makes the answer to "does my code go to a model?" a plain no.
+- **Each moment only knows its past.** The replay shows the system as it was understood then, and a repo that is followed live ends up with the same kind of map as one that is added later.
+- **Answers are kept.** Nothing is paid for twice, and a rebuilt replay is the same.
+
+## One timeline that ends at now, 2026-12-24
+
+- **History and Live are two layers of one page,** each with a switch in the library and on the map. They share names, places and heights, so going from one to the other shows only the work.
+- **At least one layer is on.** Switching off the last one brings on the other.
+- **The camera frames everything by itself,** clear of panels and legend, until the user zooms or drags. A button gives it back.
+- **The legend has a place of its own** instead of lying over the map.
+
 ## Open: answered by using it
 
+- **Does a map that is put in order now and then still feel like a neighborhood?** If not, names may change but places must not.
+
 - **Do you watch the map or the app?** If it is only ever the app, Holoscape shrinks to a small strip and the atlas stays as agent context.
-- **Will agents keep the atlas honest?** The checker has to catch it when they do not.

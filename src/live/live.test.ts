@@ -93,6 +93,16 @@ test('on a map that grows by itself, new work gets the name and place it keeps',
   expect(landed.lines['mail.core']).toBe(4);
 });
 
+test('on a map that grows by itself, a part whose code is gone leaves, and a written one stays as a plan', () => {
+  const files = new Map([...raw([]).files].filter(([path]) => path !== 'pay/charge/route.ts'));
+  const live = assembleLive({ ...raw([]), files, grows: 'shop' });
+  expect([live.atlas.domains.map((d) => d.id), live.atlas.links, live.planned]).toEqual([['shop', 'db'], [], []]);
+  expect(assembleLive({ ...raw([]), files }).planned).toEqual(['pay.charge']);
+  // Still being deleted: it is there until that lands.
+  const going = assembleLive({ ...raw([lane('a', [file('pay/charge/route.ts', { status: 'D' })])]), grows: 'shop' });
+  expect(going.atlas.domains.map((d) => d.id)).toContain('pay');
+});
+
 test('places hold until the map is put in order, and then the parts are told by their old names', () => {
   const base = raw([]);
   const first = assembleLive(base);

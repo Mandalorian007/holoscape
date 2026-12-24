@@ -58,7 +58,7 @@ export interface Live {
   atlas: Atlas;
   /** Parts that only open work has so far, with the path that a line for them on the map would need. */
   loose: Record<string, string>;
-  /** Parts on the map that have no code yet. */
+  /** Parts on a written map that have no code yet. */
   planned: string[];
   /** Lines of code in each part. */
   lines: Record<string, number>;

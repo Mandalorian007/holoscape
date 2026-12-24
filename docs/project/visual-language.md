@@ -2,7 +2,7 @@
 
 The look comes from a short concept film, scripted and placed by hand before any of this was built. "The film" below means that one. The product has to reach its look by itself, for any system.
 
-![A replay at its end](../images/player.jpg)
+![A replay in the middle of its history](../images/player.jpg)
 
 ## Elements
 
@@ -10,9 +10,9 @@ The look comes from a short concept film, scripted and placed by hand before any
 - **Item**: a labelled block with small machinery on top that shows its kind. Each appears once, on its own island.
 - **Height**: a block is taller the more lines of code it has, by square root and against the largest item the repo ever had. Lock files do not count.
 - **Names**: every item should be readable at every zoom. When its printed name is too small, or a block in front hides it, a tag takes over. Known gap: a back-row name can still be partly covered when the front row is offset by half a block.
-- **Legend**: explains the shapes in use. It is drawn with the same models as the map.
+- **Legend**: explains the shapes in use. It is drawn with the same models as the map, and has a place of its own, so it never covers the map.
 - **Bridge**: a flat trace joining one specific item to one other item, with a round plug at each end. Events are dashed.
-- **Agent**: a glowing orb with a beam to the spot it is working on. A tag above shows the current file and lines added.
+- **Work**: the item glows while it is worked on and cools down after. A tag above shows the file, its lines added and removed, and the branch when several are at work. The film's glowing orb for an agent is not built: git does not know who edits.
 
 ## Shapes by kind
 
@@ -58,7 +58,8 @@ The look comes from a short concept film, scripted and placed by hand before any
 ## Motion
 
 - When the file changes, animate only the difference.
-- The camera may slowly back away as the system grows. It never swings.
+- The camera keeps the whole map in view by itself, clear of panels, and backs away slowly as the system grows. It never swings. Zooming or dragging pauses that, and Show everything gives it back.
+- When the map is put in order, things glide from their old places to the new ones, and the page says so.
 - A new item takes about 2.5 to 3 seconds: outline, then block, then label, then machinery piece by piece.
 - A bridge draws itself in about 1.1 seconds, once both ends exist.
 - Respect `prefers-reduced-motion` by showing the finished state.
@@ -69,7 +70,7 @@ The film's effects tell a story about a running app. In the product they describ
 
 | Effect | In the film | In Holoscape |
 | --- | --- | --- |
-| Orb | Agent editing | The same, for agents and people |
+| Orb | Agent editing | Not used. A glow and a tag mark the work of agents and people alike |
 | File tag | Agent editing | The files a step edited, over the item they belong to, with lines added and removed. Clicking an item or domain lists all its edits so far |
 | Focus dimming | One domain at a time | Changed or selected items, everything else quiet |
 | Lit path | One order's journey | Everything connected to a selected item |

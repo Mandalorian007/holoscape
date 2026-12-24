@@ -1,7 +1,8 @@
 # Holoscape: your codebase as a living map
 map
   rules  atlas      src/atlas/*
-  job    drafting   src/map/* scripts/map/*
+  rules  growing    src/grow/*
+  job    naming     src/node/names.ts src/node/grow.ts src/node/worker.ts src/map/* scripts/map/*
   asset  samples    atlases/* examples/*
 
 layout
@@ -23,20 +24,22 @@ view
 
 live
   job    watcher    src/node/watch.ts
+  job    follower   src/node/live.ts
   rules  lanes      src/live/*
   rules  glow       src/live/picture.ts
 
 site
   page   library    src/site/library/* src/library/* index.html library.html
   page   player     src/site/player/* src/player/* player.html
-  live   live-page  src/site/live/* live.html
+  live   now        src/site/player/work.ts src/site/live/* live.html
+  rules  layers     src/site/map/*
   job    video      src/site/player/record.ts src/site/player/save.ts src/player/record.ts src/player/save.ts
   page   editor     src/site/editor/* src/view/dev/* editor.html
 
 command
   tool   cli        src/cli.ts
   api    exports    src/index.ts src/node/index.ts
-  api    add        src/node/library.ts scripts/holoscape.ts
+  api    add        src/node/library.ts src/node/files.ts scripts/holoscape.ts
   api    serve      src/node/serve.ts scripts/serve.ts
 
 checks
@@ -45,19 +48,26 @@ checks
 
 command.cli -> command.add
 command.cli -> command.serve
-command.add -> map.drafting
+command.add -> map.naming
 command.add -> history.git-log
 command.serve ~> site.library "replays"
-command.serve -> live.watcher
-command.serve ~> site.live-page "changes"
+command.serve -> live.follower
+command.serve ~> site.now "changes"
+live.follower -> live.watcher
+live.follower -> command.add
 live.watcher -> live.lanes
 live.watcher -> history.git-log
 live.lanes -> map.atlas
 live.glow -> layout.plots
-site.live-page -> live.glow
-site.live-page -> view.mount
-map.drafting -> outside.claude-code
-map.drafting -> history.git-log
+site.player -> site.now
+site.player -> live.glow
+site.player -> site.layers
+site.library -> site.layers
+map.naming -> outside.claude-code
+map.naming -> map.growing
+map.naming -> history.git-log
+map.growing -> layout.plots
+map.growing -> history.evidence
 history.git-log -> map.atlas
 history.git-log -> layout.plots
 history.git-log -> history.evidence

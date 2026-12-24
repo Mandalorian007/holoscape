@@ -1,15 +1,27 @@
 # Live
 
-The live view shows the work going on in a repo right now, on the same map as its replay.
+Live shows the work going on in a repo right now, on the same map as its history.
 
 ```sh
 holoscape add ../shop
-holoscape open        # Then choose Live
+holoscape open
 ```
 
-There is nothing to install in the repo and nothing to set up in your agent. Holoscape asks git once a second and only reads. Whoever edits the files, any agent or a person, shows up the same way.
+Pick the repo, and it opens at **Now**. There is nothing to install in the repo and nothing to set up in your agent. Holoscape asks git once a second, and only reads. Whoever edits the files, any agent or a person, shows up the same way.
 
 ![Three worktrees at work on one map, with made-up edits](images/live.jpg)
+
+## History and Live are layers
+
+Each has a switch, in the library and on every map. Your choice is remembered.
+
+| On | You see |
+| --- | --- |
+| Both | A timeline that ends at Now. Go back to see how it got here, or press play to run through the past into the present |
+| Live | Only the present, with more room for the map |
+| History | Only the replay, which starts to play |
+
+With both on, a part you pick shows its open work first, and below that what was done to it before.
 
 ## What you see
 
@@ -19,8 +31,7 @@ There is nothing to install in the repo and nothing to set up in your agent. Hol
 | Calm glow | Uncommitted work that is resting |
 | Faint glow | Committed, but not on the main branch yet. Or untouched for over a day |
 | A tag | The file, its added and removed lines, and its branch when several are at work |
-| Only an outline | A line on the map with no code yet: planned |
-| An island called Unmapped | New code that no line of the map covers |
+| Only an outline | A line on a map someone wrote, with no code yet: planned |
 
 Beside the map is a list of worktrees with their files. Choose a worktree to see it alone, or a part to see all the work in it.
 
@@ -33,21 +44,26 @@ Every git worktree of the repo is watched, wherever it lies. If each agent has i
 
 ## The map while code changes
 
-Keep the map in the repo, as `holoscape.atlas` at its root. Then:
+**New code is on the map at once,** saved or not, in any worktree. Its folder decides where.
 
-- **A branch can add its own parts.** The live map is the one on the main branch, plus everything the worktrees add to theirs, saved or not.
+**The history follows.** With each commit on the main branch, the replay gets a step.
+
+**At quiet moments the map is put in order.** New parts get proper names and may join another domain. You see "Map put in order", and things glide to their new places. This is the only time that anything already on the map moves. It asks Claude, unless you said `--no-ai`: see [when that happens](map.md#when-it-is-put-in-order) and [what is sent](privacy.md#naming).
+
+### With a map you wrote
+
+If the repo has a `holoscape.atlas`, nothing is ever renamed. Instead:
+
+- **A branch can add its own parts.** You see the map of the main branch, plus everything the worktrees add to theirs, saved or not.
 - **You can plan on it.** Add a line before the code exists, and it stands there as an outline until the first file arrives.
-- **An agent can keep it up to date.** One sentence in your agent's instructions does it: "When you add a part, add its line to `holoscape.atlas`."
-
-Without a line, new code still appears. Its folder becomes a part, next to the parts it lies among, or on the island called Unmapped. Pick it to see the line that would put it on the map. Holoscape never edits the map, and no model is asked.
-
-What is already on the map does not move when parts come and go.
+- **An agent can keep it up to date.** One sentence in its instructions does it: "When you add a part, add its line to `holoscape.atlas`."
+- **Code without a line still appears,** next to the parts it lies among or on an island called Unmapped. Pick it to see the line that would put it on the map. Up to 12 such parts are drawn, the ones with the most changes first.
 
 ## Limits
 
 - Files that belong to no part and are not code, such as notes, are in the list but not on the map.
-- Up to 12 unmapped parts are drawn, the ones with the most changes first.
 - Files git ignores are not seen.
-- In very large repos it looks less often, so that git is busy at most a fifth of the time.
+- In very large repos it looks less often, so that looking takes at most a fifth of the time.
+- Git knows which files changed, not who changed them or why.
 
 To show this in your own page, see [embedding](embedding.md#show-live-work).

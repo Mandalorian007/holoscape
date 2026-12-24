@@ -1,6 +1,6 @@
 # Examples
 
-Real maps of public repos. Each was drafted by Claude Code or written by hand, and checked against the code.
+You do not need a map to use Holoscape: [it grows by itself](../docs/map.md). These are for when you want to write one. They describe public repos, were drafted by Claude Code or written by hand, and were checked against the code.
 
 | Example | What it shows |
 | --- | --- |
@@ -16,6 +16,6 @@ pnpm holoscape add ../last-rune --map=examples/last-rune/map.atlas --retired=exa
 pnpm holoscape open
 ```
 
-No model is used. The repos move on, so `add` may report lines that no longer fit.
+No model is used. To see the map that grows by itself instead, leave out `--map` and `--retired`, under another name: `pnpm holoscape add ../last-rune --name=last-rune-grown`. The repos move on, so `add` may report lines that no longer fit.
 
 The maps in [`atlases/`](../atlases) are made up. The layout tests use them, and `pnpm dev` opens them in an editor at `/editor.html` that redraws while you type.

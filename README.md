@@ -2,7 +2,7 @@
 
 **See what your codebase has become, without reading every diff.**
 
-Holoscape turns a git repo into a map: an island for each domain, a block for each part, bridges where they connect. Then it replays the history on that map, so you can watch the system grow, and shows the work that is going on right now, committed or not.
+Holoscape turns a git repo into a map: an island for each domain, a block for each part, bridges where they connect. Replay the history on it, and watch the work going on right now, committed or not.
 
 ![A month of work on a game, replayed in 23 seconds: islands appear, bridges connect them, and tags show the files being edited](docs/images/replay.gif)
 
@@ -12,10 +12,10 @@ Holoscape turns a git repo into a map: an island for each domain, a block for ea
 
 | When… | Holoscape helps you… |
 | --- | --- |
-| agents or teammates changed more than you could follow | see which parts grew, appeared or went away |
-| you come back to a repo after weeks | get the whole system in your head again in a minute |
-| you have to explain a system to someone | show a picture with your own names in it, or send a video |
-| your tool should show architecture | put the map in your own page with a few lines of code |
+| agents or teammates change more than you can follow | see which parts are being worked on, and which grew, appeared or went away |
+| you come back to a repo after weeks | get the whole system in your head again |
+| you have to explain a system to someone | show a picture of it, or send a video |
+| your own tool should show architecture | put the map in your page with a few lines of code |
 
 More on [these jobs, and when to use something else](docs/jobs.md).
 
@@ -29,7 +29,7 @@ cd holoscape
 pnpm install
 pnpm build
 
-# This repo, with the map that comes with it. No AI involved.
+# This repo first. It comes with a map, so no AI is involved.
 pnpm holoscape add .
 pnpm holoscape open          # http://127.0.0.1:4620
 ```
@@ -37,40 +37,48 @@ pnpm holoscape open          # http://127.0.0.1:4620
 Then your own:
 
 ```sh
-pnpm holoscape add ../your-repo
+pnpm holoscape add ../your-repo            # Claude names the map
+pnpm holoscape add ../your-repo --no-ai    # Or: folders name it, and nothing is sent anywhere
 ```
 
-Without a map, this asks [Claude Code](https://code.claude.com/docs) to read the repo and draft one. That takes some minutes, uses your Claude account, and **sends parts of your code to Anthropic**. To avoid it, [write the map yourself](docs/getting-started.md#write-the-map-yourself): it is a short text file. [What goes where](docs/privacy.md).
+The first uses your own [Claude Code](https://code.claude.com/docs) to give domains and parts their names. It is sent **file names, line counts, commit subjects and the README, and no code**. [What goes where](docs/privacy.md).
 
 Your repo is only ever read.
 
-## The map is a text file
+## The map grows by itself
+
+There is nothing to set up and nothing to keep current. New code gets a place on the map at once, from its folder. When the work goes quiet, the map is put in order: things get proper names, and what belongs together is grouped. [How that works, and what it costs](docs/map.md).
+
+If the names have to be exactly yours, write them down. The map is a short text file:
 
 ```
 orders
   page  checkout   app/checkout/*
   api   order-api  server/orders.ts
-  db    records    db/orders.sql
 
 orders.checkout -> orders.order-api
-orders.order-api -> payments.charge "charge"
 orders.order-api ~> mail.receipts "order placed"
 ```
 
-It holds names, paths and connections, and no positions or colors. You decide what your domains are called. A checker compares the map with the code and tells you which lines have nothing behind them, and which busy files are on no part. [The whole format](docs/atlas-format.md).
+It holds names, paths and connections, and no positions or colors. [The whole format](docs/atlas-format.md).
 
-## What you get
+## History and live, on one map
 
-- **A replay** you can play, scrub and click through. Each step shows the files it edited and where they belong.
-- **Places that stay put.** A part keeps its spot through the whole history, so you learn the map like a neighborhood.
-- **The work of this moment.** Uncommitted edits light up within a second or two, in every git worktree at once. No agent hooks, no setup: it reads git.
+![The present of a repo: three worktrees at work, with made-up edits](docs/images/live.jpg)
+
+A timeline runs from the first commit to **now**. Each end has its switch, so you can look at the past, the present, or both.
+
+- **History.** Play, scrub and click through it. Each step shows the files it edited and where they belong.
+- **Live.** Uncommitted edits light up within a second or two, in every git worktree at once. There are no agent hooks: it reads git, so any agent or person shows up. [More about live](docs/live.md).
+
+![A replay in the middle of its history, with a timeline of all changes](docs/images/player.jpg)
+
+And also:
+
+- **Places that stay put.** New parts never push old ones aside, so you learn the map like a neighborhood.
+- **Nothing to steer.** The camera keeps the whole map in view, until you take over.
 - **A library** of all the repos you have added, on one page on your own machine.
 - **A video** of any replay, made in the browser at 1080p. Nothing is uploaded.
-- **A view to embed**, with your own theme and data.
-
-![The live view: three worktrees at work, with made-up edits](docs/images/live.jpg)
-
-![The player at the end of a replay, with a timeline of all changes](docs/images/player.jpg)
 
 ## Put it in your own page
 
@@ -83,21 +91,24 @@ const { scene } = layout(atlas);
 mount(document.getElementById('map')!).update({ atlas, scene });
 ```
 
-The core is plain data and runs anywhere. The view needs a browser with WebGL 2. [Embedding guide](docs/embedding.md).
+The core is plain data and runs anywhere. The view needs a browser with WebGL 2. The [embedding guide](docs/embedding.md) also covers replays, live work, and switching between them.
 
 ## Where it stands
 
-Early, and honest about it. The map, layout, replay, live view, library, video and embeddable view work and are tested. The live view is the newest part. The API may still change between versions. See [what comes next](docs/roadmap.md).
+Early. Everything above works and is tested, but on few repos so far: some hundreds of commits each, with around a dozen domains. The API may still change between versions. See [what comes next](docs/roadmap.md).
 
 ## Docs
 
-- [Getting started](docs/getting-started.md): your first map, and how to improve it
-- [Jobs](docs/jobs.md): who it is for, alternatives, when not to use it
-- [Live](docs/live.md): what it watches, and what happens to code that is not on the map
-- [Atlas format](docs/atlas-format.md) · [Command line](docs/cli.md) · [Embedding](docs/embedding.md)
-- [Privacy](docs/privacy.md) · [How it works](docs/how-it-works.md) · [Roadmap](docs/roadmap.md)
-- [Examples](examples/)
-- [Contributing](CONTRIBUTING.md), and the [project notes](docs/project/) behind the design
+| To… | Read |
+| --- | --- |
+| see your first map | [Getting started](docs/getting-started.md) |
+| know where names come from, and change them | [The map](docs/map.md) |
+| watch work as it happens | [Live](docs/live.md) |
+| know what leaves your machine | [Privacy](docs/privacy.md) |
+| build it into something | [Embedding](docs/embedding.md) |
+| look something up | [Command line](docs/cli.md), [atlas format](docs/atlas-format.md), [examples](examples/) |
+| decide whether it is for you | [Jobs and alternatives](docs/jobs.md), [roadmap](docs/roadmap.md) |
+| change Holoscape itself | [Contributing](CONTRIBUTING.md), [how it works](docs/how-it-works.md), [project notes](docs/project/) |
 
 ## License
 

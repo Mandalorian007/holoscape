@@ -32,7 +32,7 @@ layout(atlas, previous lock) -> new lock
 
 The method is chosen and explained in [research/layout-method.md](research/layout-method.md): islands on fixed plots, with room behind each to grow and streets between them for bridges.
 
-Git replay is a different case. The whole history is known in advance, so places can be reserved for every frame before playing. The plan starts from today's map, so a replay ends on the picture you already know.
+Git replay is a different case. The whole history is known in advance, so places can be reserved for every frame before playing. The plan starts from today's map, so a replay ends on the picture you already know. This holds for a map someone wrote. A [map that grows by itself](../map.md) knows only the past, so it is laid out step by step, and may move things when it is put in order.
 
 ## Proof
 

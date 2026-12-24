@@ -37,8 +37,8 @@ The first is the lead. The second is the easiest to show in a minute. The fourth
 | Force | What it is | What we do about it |
 | --- | --- | --- |
 | **Push** | Diffs pile up faster than they are read. Tests pass, and still nobody could draw the system | Name this situation first, before any feature |
-| **Pull** | A month of work in 23 seconds, on a map with your own names | The film is at the top of the README |
-| **Anxiety** | "Does my code go to a model?" "Will it touch my repo?" "Is it a toy?" "Will the map be wrong?" | Say it before the first command. A way with no AI. Read only. A checker that shows what is off |
+| **Pull** | A month of work in 23 seconds, and the work of this minute on the same map | The film is at the top of the README |
+| **Anxiety** | "Does my code go to a model?" "Will it touch my repo?" "Is it a toy?" "Do I have to maintain it?" "Will the map be wrong?" | Say it before the first command: no code is sent, and there is a way with no AI. Read only. The map grows by itself, and can be pinned down |
 | **Habit** | The file tree, `git log`, asking the agent, the diagram on the wiki | Do not ask people to give these up. One command, nothing added to the repo |
 
 ## What people use today
@@ -50,7 +50,7 @@ The first is the lead. The second is the easiest to show in a minute. The fourth
 | [Gource](https://github.com/acaudwell/Gource) | History as a film, for any repo at once | Shows folders and files, not domains and connections |
 | [LikeC4](https://github.com/likec4/likec4) | Architecture as code, several levels | A diagram of a state, not of the work |
 | [CodeCharta](https://github.com/MaibornWolff/codecharta) | Metrics as a city | Answers "how complex", not "what is this" |
-| [codometer](https://github.com/ajmalali/codometer) | A live module map for coding agents, with a recorder | The closest one. It reads the session logs of three agents, so it knows who did what, and watches files for the rest. We read only git: less about the agent, but every worktree on one map in your words |
+| [codometer](https://github.com/ajmalali/codometer) | A live module map for coding agents, with a recorder | The closest one. It reads the session logs of three agents, so it knows who did what, and watches files for the rest. We read only git: less about the agent, but every worktree on one map of domains, with the history behind it |
 | [lot-map](https://github.com/alexeyw/lot-map) | What an agent does right now, beside the chat | Shows the agent's steps, not the system |
 
 Read on 2026-12-24, from their own READMEs. Check again before quoting.
@@ -58,8 +58,8 @@ Read on 2026-12-24, from their own READMEs. Check again before quoting.
 ## What we say
 
 - **One line:** See what your codebase has become, without reading every diff.
-- **One sentence:** Holoscape turns a git repo into a map with your own names on it, and replays how it was built.
-- **For builders:** A text file in, a living map of the system out.
+- **One sentence:** Holoscape turns a git repo into a map of its domains, replays how it was built, and shows the work going on right now.
+- **For builders:** A repo in, a living map of the system out.
 
 Words we use: *map, domain, part, bridge, replay*. We avoid *AI-powered, revolutionary, observability, digital twin*.
 
@@ -67,14 +67,17 @@ Words we use: *map, domain, part, bridge, replay*. We avoid *AI-powered, revolut
 
 | Claim | Because |
 | --- | --- |
-| Places stay put | The layout has tests for it, with long random series of edits |
-| Your repo is only read | It runs `git` commands that read, and Claude Code with reading tools only |
-| Works without AI | `--map` never starts a model, and the package test runs that way |
+| New parts never push old ones aside | The layout has tests for it, with long random series of edits. Say it this way: putting the map in order can move things |
+| Nothing to maintain | New code finds its place from its folder, and names come at quiet moments |
+| No code is sent to a model | The prompt is put together in one file, `src/node/names.ts`, from paths, counts, commit subjects and the README. Claude runs without tools in an empty folder |
+| Your repo is only read | It runs `git` commands that read, and Claude Code never gets to see the folder |
+| Works without AI | `--no-ai` and `--map` never start a model, and the package test runs that way |
 | Runs on your machine | The server listens on 127.0.0.1, and the pages load nothing from elsewhere |
 
 | We do not say | Because |
 | --- | --- |
 | "Nobody else does this" | codometer comes close, and others do parts of it |
+| "Nothing leaves your machine" | Naming sends file names, commit subjects and the README. Only `--no-ai` or a written map makes it true |
 | "Watch your agents live" | We see files and worktrees, not agents. Say "watch the work live" |
 | "Understand any codebase" | It shows shape and history. Understanding still takes reading |
 | "Finds problems", "safer AI code" | It judges nothing |
@@ -91,5 +94,7 @@ Two things found on 2026-12-24. They support that the situation is real, not tha
 
 1. Do people who run several agents a day come back to a replay a second time without being asked?
 2. Is "keep up" the job, or is it "get back in"? Ask about the last time it happened, not about the product.
-3. Do they edit the drafted map? If not, the names are not theirs, and the main promise is weak.
-4. Does the privacy note stop people? Watch how many use `--map`.
+3. Do they recognise their system in the names the map gave itself? How many write their own map after all?
+4. Does it bother them when the map is put in order?
+5. Does the privacy note stop people? Ask who uses `--no-ai`, and why.
+6. Do they leave Live open, or only look at the history?

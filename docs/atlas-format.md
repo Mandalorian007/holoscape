@@ -1,6 +1,8 @@
 # Atlas format
 
-A plain text file that describes a system: its domains, their parts, and how those connect. People and agents both write it, so it is small and forgiving.
+A plain text file that describes a system: its domains, their parts, and how those connect.
+
+You only need this page if you want to write or edit a map. Otherwise [the map grows by itself](map.md), and is kept in this same format.
 
 ```
 accounts
@@ -25,7 +27,16 @@ pay.charge -> outside.stripe
 
 ## The checker
 
-`holoscape add` compares the map with the code. It lists lines with no code behind them, connections the code does not show, and busy files that no line covers.
+For a map someone wrote, `holoscape add` compares it with the code:
+
+| It says | What to do |
+| --- | --- |
+| Lines to fix | The line is wrong, or its paths match no file. It is left out until you fix it |
+| Connections the code does not show | True but invisible, such as a queue or a network call? Keep it. Otherwise remove it |
+| Connections in the code that are not on the map | Add the ones you would draw on a whiteboard, and skip the rest |
+| Most changed files on no item | Add their paths where they belong |
+
+A map is good when you look at it and think "yes, that is how my system hangs together". Six to eleven domains with two to six parts each stay easy to read.
 
 ## Details
 
@@ -43,13 +54,13 @@ pay.charge -> outside.stripe
 
 ## Where the map lives
 
-Best in the repo itself, as `holoscape.atlas` at its root. Then it changes in the same commit as the code, each worktree can have its own version, and agents can read and edit it. `holoscape add` and the [live view](live.md) use it before any other.
+A map you write belongs in the repo itself, as `holoscape.atlas` at its root. Then it changes in the same commit as the code, each worktree can have its own version, and agents can read and edit it. `holoscape add` and [Live](live.md#with-a-map-you-wrote) use it by themselves.
 
-Without one, the map in your library is used.
+If you would rather not add a file to the repo, keep it anywhere and pass it with `--map`. The library keeps a copy, and uses that until you pass another.
 
 ## Parts that are gone
 
-A replay shows the past, and today's map does not. `retired.atlas` describes what existed and is gone, in the same format:
+A map that grows by itself knows its own past. One that someone wrote only shows today, so parts that were deleted long ago are missing from the replay. `retired.atlas` describes what existed and is gone, in the same format:
 
 ```
 engine
@@ -58,6 +69,6 @@ engine
 game.context -> engine.runtime
 ```
 
-Those parts appear and leave in the replay. To say that a living part used to be somewhere else, name it again here with its old paths. The file lives beside the map in your library, or is passed with `--retired`.
+Those parts appear and leave in the replay. To say that a living part used to be somewhere else, name it again here with its old paths. Pass the file with `--retired`, together with `--map`. The library keeps a copy.
 
 [Real maps](../examples/) of public repos are a good start for your own.

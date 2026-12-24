@@ -10,10 +10,10 @@ Holoscape's answer is a picture. In Accounts, Sign in and Sessions did not chang
 
 ## The idea: one file, two speeds
 
-- **Slow, the shape.** New pieces and new connections. The agent edits the atlas only when the system itself changes, and reads it first next time instead of digging through the code again.
-- **Fast, the activity.** Which file, which agent, right now. The view watches the code, matches each change to an atlas line and lights it up. None of this is written down.
+- **Slow, the shape.** New pieces and new connections. The map takes them from the code as they come, and gets names and order when the work is quiet. Nobody has to maintain it. Whoever wants exact names writes them down.
+- **Fast, the activity.** Which file, in which worktree, right now. The view watches git, matches each change to a part and lights it up. None of this is written down.
 
-Drawing costs nothing: no model is involved. The view compares the old file with the new one and animates the difference. Any agent that can edit a text file can keep the atlas current.
+Drawing costs nothing: no model is involved. The view compares the old map with the new one and animates the difference.
 
 ## The bar for the view
 
@@ -42,6 +42,6 @@ The part that watches a repo has to run where the repo is. Holoscape is therefor
 
 ## Scope
 
-In: the atlas and its checker, automatic layout, live activity from agents and people, git replay, planned work shown as ghosts, the workbench.
+In: the atlas and its checker, automatic layout, live activity from agents and people, git replay, the two as layers of one timeline, planned work shown as ghosts, the workbench.
 
 Out for now: production traffic and health. The film shows live requests, an outage and a dinner rush, but the concept is about watching *code*. Runtime monitoring needs instrumentation in every app and is a different product. The film's effects are kept, with code-side meanings (see [visual language](visual-language.md#what-the-effects-mean)).

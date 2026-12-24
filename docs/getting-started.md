@@ -11,7 +11,7 @@ pnpm install
 pnpm build
 ```
 
-Below, `holoscape` stands for `pnpm holoscape` run in that folder.
+From here on, `holoscape` stands for `pnpm holoscape`, run in that folder.
 
 ## See one that is ready
 
@@ -20,63 +20,54 @@ holoscape add .
 holoscape open
 ```
 
-Open http://127.0.0.1:4620 and pick Holoscape. Things to try:
+Open http://127.0.0.1:4620 and pick Holoscape. You are at **Now**, the end of the timeline. Things to try:
 
-- Press play, or drag along the timeline. Bars show how much changed, dots show when a domain appeared.
-- Click a block to light up what it connects to and list the files edited so far.
-- Drag to move the map, scroll or pinch to zoom.
-- Press the download button to save the replay as a video at the chosen speed.
+- **Press play** to see how it got here, or drag along the timeline. Bars show how much changed, dots show when a domain appeared.
+- **Edit a file** in the Holoscape folder. It lights up on the map within a second or two.
+- **Click a block** to light up what it connects to, and list the edits made to it.
+- **Open the legend** to learn the shapes.
+- **Zoom or drag** to look closer. The camera then leaves you alone, until you press **Show everything**.
+- **Press the download button** to save the replay as a video, at the chosen speed.
 
 ## Add your own repo
 
-```sh
-holoscape add ../your-repo
-```
+There are two ways. You can start with either and change your mind later.
 
-[Claude Code](https://code.claude.com/docs) must be installed and signed in. It reads the repo, drafts a map, and gets up to three rounds with the checker. This takes some minutes, uses your Claude account and sends parts of your code to Anthropic. See [privacy](privacy.md).
-
-## Write the map yourself
-
-No model is needed for this. Start small, with a few domains you would name in a conversation:
-
-```
-# My shop: sells tea online
-shop
-  page  catalog   app/catalog/*
-  page  checkout  app/checkout/*
-
-orders
-  api   order-api server/orders.ts
-  db    records   db/orders.sql
-
-shop.checkout -> orders.order-api
-orders.order-api -> orders.records
-```
+**Without AI.** Folders name the map. This takes seconds and sends nothing anywhere:
 
 ```sh
-holoscape add ../your-repo --map=my-shop.atlas
+holoscape add ../your-repo --no-ai
 ```
 
-The paths are relative to the root of your repo. [The format](atlas-format.md) fits on one page.
+**With Claude.** Domains and parts get the names an owner would use:
 
-## Improve the map
+```sh
+holoscape add ../your-repo                # A repo that is new to the library
+holoscape add ../your-repo --model=opus   # One you added with --no-ai before
+```
 
-`add` ends with what the checker found:
+For this, [Claude Code](https://code.claude.com/docs) must be installed and signed in. It is sent file names, line counts, commit subjects and the README, and no code: see [privacy](privacy.md). The history is named as it grew, moment by moment, so the first run can take some minutes. It counts toward the limits of your Claude account. See [what it costs](map.md#what-it-costs).
 
-| It says | What to do |
-| --- | --- |
-| Lines to fix | The line is wrong, or its paths match no file. It is left out until you fix it |
-| Connections the code does not show | True but invisible (a queue, a network call)? Keep it. Otherwise remove it |
-| Connections in the code that are not on the map | Add the ones you would draw on a whiteboard, and skip the rest |
-| Most changed files on no item | Add their paths where they belong |
+Reload the library page, and your repo is there.
 
-The last lines name your map file. Edit it and run `holoscape add ../your-repo` again: it keeps your map and only takes seconds. Do the same after new commits.
+![The library with two repos, and the switches for History and Live](images/library.jpg)
 
-A map is good when you look at it and think "yes, that is how my system hangs together". Six to eleven domains with two to six parts each stay easy to read.
+## Keep it up to date
+
+While you have a repo open with Live on, its map and replay follow each commit on the main branch by themselves. Otherwise, run `holoscape add ../your-repo` again. Only what is new gets read and named.
+
+## Make it yours
+
+If a name is wrong, or has to be exactly so, see [the map](map.md#when-a-name-is-wrong). A README that says what the parts of your system are called helps.
 
 ## When something is off
 
-- **"The library already has a …"**: two repos have the same folder name. Give one another name with `--name`.
-- **"Claude Code could not be started"**: install it, or pass a map with `--map`.
-- **"The pages are not built yet"**: run `pnpm build`.
-- **Parts that were deleted long ago do not appear.** Describe them in a [`retired.atlas`](atlas-format.md#parts-that-are-gone).
+| It says, or you see | What to do |
+| --- | --- |
+| "The library already has a …" | Two repos have the same folder name. Give one another name with `--name` |
+| "The map goes by folders from step … on" | Claude could not be reached or a limit was hit. Run the same command later: it goes on from there |
+| "Claude Code could not be started" | Install it and sign in, or use `--no-ai` |
+| "The pages are not built yet" | Run `pnpm build` |
+| "This repo cannot be watched" | The repo is not where it was when you added it. Add it again from its new place, with the same `--name` |
+| No Live switch | Same reason: the repo has moved or is gone. Its history still plays |
+| A part has the name of a folder | It is new. It gets a proper name [when the work is quiet](map.md#when-it-is-put-in-order) |
