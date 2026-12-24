@@ -1,0 +1,13 @@
+site
+  page  home      app/page.tsx
+  page  posts     app/posts/*
+  page  about     app/about/*
+
+content
+  db    articles  content/posts/*
+  job   feed      scripts/feed.ts
+
+site.home -> content.articles
+site.posts -> content.articles
+content.feed -> content.articles
+content.feed ~> outside.newsletter "new post"

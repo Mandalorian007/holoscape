@@ -1,0 +1,140 @@
+# Messy on purpose: uneven domains, hubs, cycles and links that skip layers.
+storefront
+  page  home         apps/store/home/*
+  page  product      apps/store/product/*
+  page  basket       apps/store/basket/*
+  page  account      apps/store/account/*
+  page  help         apps/store/help/*
+
+backoffice
+  page  dashboard    apps/admin/dashboard/*
+  page  orders       apps/admin/orders/*
+  page  stock        apps/admin/stock/*
+  page  staff        apps/admin/staff/*
+
+gateway
+  api   public       services/gateway/public/*
+  api   internal     services/gateway/internal/*
+  rules limits       services/gateway/limits/*
+
+identity
+  auth  login        services/identity/login/*
+  auth  roles        services/identity/roles/*
+  db    users        services/identity/db/*
+
+catalog
+  api   products     services/catalog/api/*
+  db    items        services/catalog/db/*
+  job   importer     services/catalog/import/*
+
+search
+  api   query        services/search/query/*
+  cache index        services/search/index/*
+
+pricing
+  api   quote        services/pricing/quote/*
+  rules discounts    services/pricing/discounts/*
+  rules tax          services/pricing/tax/*
+
+orders
+  api   checkout     services/orders/checkout/*
+  api   history      services/orders/history/*
+  rules workflow     services/orders/workflow/*
+  db    records      services/orders/db/*
+  job   timeouts     services/orders/timeouts/*
+
+payments
+  api   charge       services/payments/charge/*
+  api   refund       services/payments/refund/*
+  db    ledger       services/payments/db/*
+
+inventory
+  api   reserve      services/inventory/reserve/*
+  db    levels       services/inventory/db/*
+  job   recount      services/inventory/recount/*
+
+shipping
+  api   labels       services/shipping/labels/*
+  job   pickup       services/shipping/pickup/*
+  live  tracking     services/shipping/tracking/*
+
+notifications
+  job   sender       services/notify/sender/*
+  rules templates    services/notify/templates/*
+
+support
+  api   tickets      services/support/tickets/*
+  live  chat         services/support/chat/*
+  db    cases        services/support/db/*
+
+reporting
+  job   nightly      services/reporting/nightly/*
+  db    warehouse    services/reporting/db/*
+
+billing
+  api   invoices     services/billing/invoices/*
+  job   dunning      services/billing/dunning/*
+
+audit
+  db    log          services/audit/*
+
+storefront.home -> gateway.public
+storefront.product -> gateway.public
+storefront.basket -> gateway.public
+storefront.account -> gateway.public
+storefront.help -> support.chat
+backoffice.dashboard -> gateway.internal
+backoffice.orders -> gateway.internal
+backoffice.stock -> gateway.internal
+backoffice.staff -> identity.roles
+gateway.public -> gateway.limits
+gateway.public -> identity.login
+gateway.internal -> identity.roles
+identity.login -> identity.users
+identity.roles -> identity.users
+gateway.public -> catalog.products
+gateway.public -> search.query
+gateway.public -> orders.checkout
+gateway.public -> orders.history
+gateway.internal -> orders.history
+gateway.internal -> inventory.levels
+gateway.internal -> reporting.warehouse
+catalog.products -> catalog.items
+catalog.importer -> catalog.items
+catalog.items ~> search.index "item changed"
+search.query -> search.index
+catalog.products -> pricing.quote
+pricing.quote -> pricing.discounts
+pricing.quote -> pricing.tax
+orders.checkout -> pricing.quote
+orders.checkout -> inventory.reserve "hold stock"
+orders.checkout -> payments.charge "charge"
+orders.checkout -> orders.workflow
+orders.workflow -> orders.records
+orders.history -> orders.records
+orders.timeouts -> orders.workflow
+orders.timeouts -> inventory.reserve
+orders.workflow ~> shipping.labels "paid"
+orders.workflow ~> notifications.sender "order update"
+payments.charge -> payments.ledger
+payments.refund -> payments.ledger
+payments.charge -> outside.stripe
+payments.ledger ~> billing.invoices "settled"
+billing.invoices -> billing.dunning
+billing.dunning -> notifications.sender
+inventory.reserve -> inventory.levels
+inventory.recount -> inventory.levels
+shipping.labels -> outside.carrier
+shipping.pickup -> shipping.labels
+shipping.tracking ~> notifications.sender "on its way"
+notifications.sender -> notifications.templates
+notifications.sender -> outside.email
+support.chat -> support.tickets
+support.tickets -> support.cases
+support.tickets -> payments.refund
+support.tickets -> orders.history
+reporting.nightly -> orders.records
+reporting.nightly -> payments.ledger
+reporting.nightly -> reporting.warehouse
+payments.ledger ~> audit.log
+identity.roles ~> audit.log

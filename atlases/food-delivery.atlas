@@ -1,0 +1,48 @@
+web
+  page  browse    app/home/*
+  page  cart      app/cart/*
+  page  track     app/track/*
+
+gateway
+  api   routes    api/router/*
+  auth  signin    api/login/*
+
+places
+  api   search    api/search/*
+  db    listings  db/places.sql
+  cache results   lib/cache/*
+
+orders
+  api   checkout  api/orders/*
+  rules rules     lib/orders/rules/*
+  db    records   db/orders.sql
+
+delivery
+  db    trips     db/trips.sql
+  job   dispatch  jobs/dispatch/*
+  live  position  api/live/*
+
+payments
+  api   charge    api/pay/*
+  db    ledger    db/ledger.sql
+  job   receipts  jobs/receipts/*
+
+web.browse -> gateway.routes
+web.cart -> gateway.routes
+web.track -> gateway.routes
+gateway.routes -> gateway.signin
+gateway.routes -> places.search
+gateway.routes -> orders.checkout
+gateway.routes -> delivery.position
+places.search -> places.listings
+places.search -> places.results
+orders.checkout -> orders.rules
+orders.rules -> orders.records
+orders.checkout -> payments.charge "charge"
+orders.checkout ~> delivery.dispatch "order placed"
+payments.charge -> payments.ledger
+payments.ledger -> payments.receipts
+delivery.dispatch -> delivery.trips
+delivery.dispatch -> delivery.position
+delivery.dispatch -> outside.maps
+payments.charge -> outside.stripe
