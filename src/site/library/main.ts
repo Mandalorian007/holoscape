@@ -3,7 +3,7 @@ import { stateAt, type About, type Replay } from '../../replay/index.ts';
 import { dayOf, filmOf, pictureOf } from '../../replay/film.ts';
 import { mount } from '../../view/index.ts';
 
-type Entry = About & { name: string; version: number };
+type Entry = About & { name: string; version: number; live?: true };
 
 const WIDTH = 640;
 const HEIGHT = 360;
@@ -55,6 +55,12 @@ try {
     link.append(poster, words);
     const item = document.createElement('li');
     item.append(link);
+    if (entry.live) {
+      const live = make('a', 'live', 'Live') as HTMLAnchorElement;
+      live.href = `live.html?repo=${encodeURIComponent(entry.name)}`;
+      live.setAttribute('aria-label', `${entry.title}, live`);
+      item.append(live);
+    }
     document.querySelector('#library')!.append(item);
     return { poster, entry };
   });

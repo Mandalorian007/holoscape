@@ -1,0 +1,167 @@
+import { parseAtlas } from '../atlas/parse.ts';
+import type { Atlas, Domain, Item } from '../atlas/types.ts';
+import { definition, isCode, ownerOf, rulesOf, type Rule } from '../history/paths.ts';
+import type { Lane, Live, LiveFile } from './types.ts';
+
+export interface RawLane extends Omit<Lane, 'files'> {
+  files: (Omit<LiveFile, 'items'> & { from?: string })[];
+  /** Its own version of the map, if the repo keeps one. */
+  atlas?: string;
+  /** Text of a file as it is there now. */
+  read: (path: string) => string | undefined;
+}
+
+export interface Raw {
+  now: number;
+  atlas: string;
+  /** Files on the main branch, with their lines. */
+  files: ReadonlyMap<string, number>;
+  /** Text of a file on the main branch. */
+  read: (path: string) => string | undefined;
+  lanes: RawLane[];
+}
+
+/** Holds work that is near no domain in particular. */
+export const UNMAPPED = 'unmapped';
+/** New parts drawn at once. Someone adding fifty folders is not adding fifty parts. */
+const MOST_LOOSE = 12;
+/** Share of the mapped files around a new one that a domain needs to claim it. */
+const NEAR = 0.6;
+
+/** Puts work on the map. No model, no guessing about code: a path either matches a line or it does not. */
+export function assembleLive({ now, atlas: text, files: base, read, lanes }: Raw): Live {
+  const main = parseAtlas(text).atlas;
+  const mainRules = rulesOf(itemsOf(main));
+  const maps = lanes.map((lane) => (lane.atlas === undefined || lane.atlas === text ? main : parseAtlas(lane.atlas).atlas));
+  const atlas = merge([main, ...maps]);
+
+  const lines = new Map<string, number>();
+  const alive = new Set<string>();
+  const count = (key: string, n: number) => lines.set(key, (lines.get(key) ?? 0) + n);
+  const mapped = new Map<string, string>();
+  for (const [path, n] of base) {
+    const key = ownerOf(mainRules, path);
+    if (!key) continue;
+    mapped.set(path, key);
+    alive.add(key);
+    count(key, n);
+  }
+  for (const rule of mainRules) {
+    const found = rule.symbol && [...base.keys()].filter((path) => rule.test.test(path)).flatMap((path) => definition(read(path) ?? '', rule.symbol!) ?? []);
+    if (!found || !found.length) continue;
+    alive.add(rule.item);
+    count(rule.item, found.length);
+  }
+
+  const homeless: { file: LiveFile; path: string }[] = [];
+  const placed = lanes.map(({ files, atlas: _, read: readHere, ...lane }, i): Lane => {
+    const rules = maps[i] === main ? mainRules : rulesOf(itemsOf(maps[i]!));
+    return {
+      ...lane,
+      files: files
+        .map(({ from, ...file }): LiveFile => {
+          const { path, status, added, removed } = file;
+          const { keys, shared } = partsIn(rules, path, () => [read(from ?? path), status === 'D' ? undefined : readHere(path)]);
+          for (const key of keys) {
+            count(key, added - removed);
+            if (status !== 'D') alive.add(key);
+          }
+          if (keys[0] && status !== 'D') mapped.set(path, keys[0]);
+          const placed = { ...file, items: keys };
+          if (!keys.length && !shared && isCode(path)) homeless.push({ file: placed, path });
+          return placed;
+        })
+        .sort((a, b) => b.at - a.at || (a.path < b.path ? -1 : 1)),
+    };
+  });
+
+  const loose = settle(homeless, mapped, atlas);
+  for (const { file } of homeless) for (const key of file.items) count(key, file.added - file.removed);
+  const known = itemsOf(atlas).map((i) => i.key);
+  return {
+    version: 1,
+    now,
+    atlas,
+    loose,
+    planned: known.filter((key) => !alive.has(key) && !(key in loose)),
+    lines: Object.fromEntries(known.map((key) => [key, Math.max(0, lines.get(key) ?? 0)])),
+    lanes: placed,
+  };
+}
+
+const itemsOf = (atlas: Atlas): Item[] => atlas.domains.flatMap((d) => d.items);
+
+/** The parts an edit to a file belongs to. In a shared file, only the definitions that differ. */
+function partsIn(rules: Rule[], path: string, texts: () => [string | undefined, string | undefined]): { keys: string[]; shared: boolean } {
+  const inside = rules.filter((r) => r.symbol && r.test.test(path));
+  if (inside.length) {
+    const [before, after] = texts();
+    const at = (text: string | undefined, symbol: string) => definition(text ?? '', symbol)?.join('\n');
+    const keys = inside.filter(({ symbol }) => at(before, symbol!) !== at(after, symbol!)).map((r) => r.item);
+    if (keys.length) return { keys: [...new Set(keys)], shared: true };
+  }
+  // A test beside its subject belongs with it.
+  const key = ownerOf(rules, path) ?? ownerOf(rules, path.replace(/[._](test|spec)(?=\.\w+$)/, ''));
+  return { keys: key ? [key] : [], shared: !!inside.length };
+}
+
+/** Everything on any of the maps. For a part that several have, the first one counts. */
+function merge(maps: Atlas[]): Atlas {
+  const domains = new Map<string, Domain>();
+  const outside = new Map<string, Item>();
+  const links = new Map<string, Atlas['links'][number]>();
+  for (const map of new Set(maps)) {
+    for (const { id, items } of map.domains) {
+      const domain = domains.get(id) ?? { id, items: [] };
+      domains.set(id, domain);
+      for (const item of items) if (!domain.items.some((i) => i.key === item.key)) domain.items.push(item);
+    }
+    for (const item of map.outside) if (!outside.has(item.key)) outside.set(item.key, item);
+    for (const link of map.links) if (!links.has(link.key)) links.set(link.key, link);
+  }
+  return { domains: [...domains.values()], outside: [...outside.values()], links: [...links.values()] };
+}
+
+/**
+ * Gives code that no line covers a part of its own, so that it is seen. The part is the highest folder with
+ * nothing mapped in it, or else the file itself, on the island that most of its surroundings belong to.
+ */
+function settle(homeless: { file: LiveFile; path: string }[], mapped: ReadonlyMap<string, string>, atlas: Atlas): Record<string, string> {
+  const around = new Map<string, Map<string, number>>();
+  for (const [path, key] of mapped) {
+    const domain = key.split('.')[0]!;
+    for (const folder of foldersOf(path)) {
+      const counts = around.get(folder) ?? new Map<string, number>();
+      around.set(folder, counts.set(domain, (counts.get(domain) ?? 0) + 1));
+    }
+  }
+  const groups = new Map<string, LiveFile[]>();
+  for (const { file, path } of homeless) {
+    const group = foldersOf(path).find((folder) => !around.has(folder)) ?? path;
+    groups.set(group, [...(groups.get(group) ?? []), file]);
+  }
+  const size = (files: LiveFile[]) => files.reduce((sum, f) => sum + f.added + f.removed, 0);
+  const loose: Record<string, string> = {};
+  const shown = [...groups].sort(([a, x], [b, y]) => size(y) - size(x) || (a < b ? -1 : 1)).slice(0, MOST_LOOSE);
+  // By path, so that a part keeps its name and place while others grow.
+  for (const [group, files] of shown.sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const cut = group.lastIndexOf('/');
+    const counts = [...(around.get(group.slice(0, Math.max(0, cut))) ?? [])].sort((a, b) => b[1] - a[1]);
+    const total = counts.reduce((sum, [, n]) => sum + n, 0);
+    const home = counts[0] && counts[0][1] >= total * NEAR ? counts[0][0] : UNMAPPED;
+    let domain = atlas.domains.find((d) => d.id === home);
+    if (!domain) atlas.domains.push((domain = { id: home, items: [] }));
+    const name = group.slice(cut + 1).replace(/\.\w+$/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'new';
+    let id = name;
+    for (let n = 2; domain.items.some((i) => i.id === id); n++) id = `${name}-${n}`;
+    const key = `${home}.${id}`;
+    const path = foldersOf(files[0]!.path).includes(group) ? `${group}/*` : group;
+    domain.items.push({ key, domain: home, id, kind: 'unknown', paths: [path] });
+    loose[key] = path;
+    for (const file of files) file.items = [key];
+  }
+  return loose;
+}
+
+/** `a/b/c.ts` lies in `a` and `a/b`, from the top down. */
+const foldersOf = (path: string): string[] => path.split('/').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('/'));

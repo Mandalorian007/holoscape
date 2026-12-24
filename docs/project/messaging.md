@@ -50,7 +50,7 @@ The first is the lead. The second is the easiest to show in a minute. The fourth
 | [Gource](https://github.com/acaudwell/Gource) | History as a film, for any repo at once | Shows folders and files, not domains and connections |
 | [LikeC4](https://github.com/likec4/likec4) | Architecture as code, several levels | A diagram of a state, not of the work |
 | [CodeCharta](https://github.com/MaibornWolff/codecharta) | Metrics as a city | Answers "how complex", not "what is this" |
-| [codometer](https://github.com/ajmalali/codometer) | A live module map for coding agents, with a recorder | The closest one. It is live, and we are not |
+| [codometer](https://github.com/ajmalali/codometer) | A live module map for coding agents, with a recorder | The closest one. It reads the session logs of three agents, so it knows who did what, and watches files for the rest. We read only git: less about the agent, but every worktree on one map in your words |
 | [lot-map](https://github.com/alexeyw/lot-map) | What an agent does right now, beside the chat | Shows the agent's steps, not the system |
 
 Read on 2026-12-24, from their own READMEs. Check again before quoting.
@@ -75,7 +75,7 @@ Words we use: *map, domain, part, bridge, replay*. We avoid *AI-powered, revolut
 | We do not say | Because |
 | --- | --- |
 | "Nobody else does this" | codometer comes close, and others do parts of it |
-| "Watch your agents live" | Not built |
+| "Watch your agents live" | We see files and worktrees, not agents. Say "watch the work live" |
 | "Understand any codebase" | It shows shape and history. Understanding still takes reading |
 | "Finds problems", "safer AI code" | It judges nothing |
 | Time saved, or numbers of users | Not measured |

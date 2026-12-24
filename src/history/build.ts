@@ -1,4 +1,5 @@
 import { parseAtlas } from '../atlas/parse.ts';
+import type { Lock } from '../layout/index.ts';
 import { aliveAt } from '../replay/state.ts';
 import type { Replay } from '../replay/types.ts';
 import { MANIFEST, assemble, type Report } from './assemble.ts';
@@ -46,13 +47,22 @@ export interface Built {
   unseen: { from: string; to: string; uses: number }[];
 }
 
-/** Turns a repo and its map into replays. A line that is wrong is left out and reported. */
-export function build(past: Past, text: string, retired?: string): Built {
+/** Turns a repo and its map into replays. A line that is wrong is left out and reported. `locks` keeps earlier places. */
+export function build(past: Past, text: string, retired?: string, locks: { wide?: Lock; tall?: Lock } = {}): Built {
   const { atlas, problems } = prune(past, text);
   if (!parseAtlas(atlas).atlas.domains.length) throw new Error('Nothing on the map has any code behind it');
-  const make = (shape: number) => assemble({ commits: past.commits, blobs: past.blobs, atlas, shape, ...(retired && { retired }) });
-  const { replay: wide, report } = make(SHAPES.wide);
-  const { replay: tall } = make(SHAPES.tall);
+  const make = (shape: number, lock?: Lock): ReturnType<typeof assemble> => {
+    const input = { commits: past.commits, blobs: past.blobs, atlas, shape, ...(retired && { retired }) };
+    if (!lock) return assemble(input);
+    try {
+      return assemble({ ...input, lock });
+    } catch {
+      // The old places cannot hold the new history. If the map itself is wrong, this says so.
+      return assemble(input);
+    }
+  };
+  const { replay: wide, report } = make(SHAPES.wide, locks.wide);
+  const { replay: tall } = make(SHAPES.tall, locks.tall);
   const last = wide.steps.length - 1;
   return {
     wide,

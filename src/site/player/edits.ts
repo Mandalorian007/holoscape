@@ -1,22 +1,11 @@
 import type { FileChange, Replay } from '../../replay/index.ts';
+import { shortName } from '../../atlas/names.ts';
 import type { Pace } from '../../replay/index.ts';
 import type { Note } from '../../view/index.ts';
 
 /** Seconds a file stays up after its step landed, and the part of that it spends fading. */
 const HOLD = 2.2;
 const FADE = 0.5;
-
-/** Names that say nothing without their folder. */
-const COMMON = /^(index|page|route|layout|actions?|types|utils?|schema|main|mod|__init__|loading|error)\.\w+$/;
-
-/** `app/rosters/page.tsx` becomes `rosters/page.tsx`, and `lib/planner.ts` becomes `planner.ts`. */
-export function shortName(path: string): string {
-  const parts = path.split('/');
-  // A folder that is a parameter, like `[id]`, says nothing either.
-  let from = parts.length - 1;
-  if (COMMON.test(parts[from]!)) while (from > 0 && /^[[(]/.test(parts[--from]!));
-  return parts.slice(from).join('/');
-}
 
 function noteOf(item: string, files: FileChange[] | undefined, opacity: number): Note[] {
   const first = files?.[0];

@@ -28,7 +28,7 @@ People who are answerable for a codebase they no longer write line by line: beca
 | Architecture diagrams as documentation, with several levels of detail | [LikeC4](https://github.com/likec4/likec4) |
 | A film of any repo's file tree, with no setup, including who did what | [Gource](https://github.com/acaudwell/Gource) |
 | Code metrics such as size and complexity as a city | [CodeCharta](https://github.com/MaibornWolff/codecharta) |
-| To see what a coding agent is doing right now | [codometer](https://github.com/ajmalali/codometer) or [lot-map](https://github.com/alexeyw/lot-map). Holoscape is not live yet |
+| To see what a coding agent is doing right now | [codometer](https://github.com/ajmalali/codometer) or [lot-map](https://github.com/alexeyw/lot-map). Holoscape shows [which files change in which worktree](live.md), not what an agent says or thinks |
 
 What Holoscape adds is the combination: a map in **your** words that lives in a text file, places that **stay put**, and the repo's real **history** played on it.
 

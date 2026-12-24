@@ -81,6 +81,15 @@ export const options: AddOptions = { home: '.' };
   await visit(`${url}player.html?repo=my-shop`, 'canvas[aria-label]');
   expect('the library and the player open', true);
 
+  // Live: an edit that nobody committed shows up by itself.
+  const page = await browser.newPage();
+  await page.goto(`${url}live.html?repo=my-shop`);
+  await page.locator('.lane').waitFor({ timeout: 30_000 });
+  put('my-shop/app/new.ts', 'export {};\n');
+  await page.getByRole('button', { name: 'app/new.ts' }).waitFor({ timeout: 15_000 });
+  await page.close();
+  expect('uncommitted work shows up live', true);
+
   // Another site shows a map, while it is developed and once it is built.
   put('index.html', '<!doctype html><title>Host</title><div id="map" style="width:800px;height:500px"></div><script type="module" src="/main.js"></script>');
   put('main.js', `import { layout, parseAtlas } from 'holoscape';\nimport { mount } from 'holoscape/view';\nconst { atlas } = parseAtlas(${JSON.stringify(ATLAS)});\nmount(document.getElementById('map')).update({ atlas, scene: layout(atlas).scene });\n`);

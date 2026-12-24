@@ -171,7 +171,7 @@ export class Glass {
 
     for (const { item, pieces } of this.items) {
       const color = palette.of(stage.islands.get(item.island));
-      const { p, light, hot } = item;
+      const { p, light, hot, solid } = item;
       const [x, y, z] = item.at as [number, number, number];
       const fresh = 1 - smooth((p - 0.8) / 0.2);
 
@@ -185,7 +185,7 @@ export class Glass {
         [shown, shown * Math.max(0.01, smooth((p - 0.12) / 0.34)) * (item.tall / ITEM.h), shown],
         [0, 0],
         tint(glass.block, color, 0.15, glass.blockTint),
-        glass.blockOpacity * (0.2 + 0.8 * light),
+        glass.blockOpacity * (0.2 + 0.8 * light) * (0.12 + 0.88 * solid),
         color.clone().multiplyScalar(fresh * 0.12 + busy * glass.busy),
         new Color(line.item).lerp(color, line.blockTint + (1 - line.blockTint) * fresh),
         (0.75 + 0.25 * fresh) * light + 0.6 * busy,
@@ -200,8 +200,8 @@ export class Glass {
           [size, size, size],
           [0, 0],
           piece.glow > 0.3 ? color.clone().multiplyScalar(glass.machineTint) : new Color(glass.machine),
-          glass.machineOpacity * light + 0.03,
-          color.clone().multiplyScalar(piece.glow * (0.5 + hot * 1.2 + busy) * (0.1 + 0.9 * light) + fresh * 0.2 + busy * 0.35),
+          (glass.machineOpacity * light + 0.03) * (0.12 + 0.88 * solid),
+          color.clone().multiplyScalar(solid * piece.glow * (0.5 + hot * 1.2 + busy) * (0.1 + 0.9 * light) + fresh * 0.2 + busy * 0.35),
           edge,
           0.9 * light,
         );

@@ -13,6 +13,7 @@ export default defineConfig({
   expect: { timeout: 30_000, toHaveScreenshot: { threshold: 0.03, maxDiffPixelRatio: 0.002 } },
   use: {
     baseURL: url,
+    actionTimeout: 20_000,
     // The same map on every machine, whatever its graphics card.
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'] },
   },

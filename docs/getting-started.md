@@ -16,7 +16,7 @@ Below, `holoscape` stands for `pnpm holoscape` run in that folder.
 ## See one that is ready
 
 ```sh
-holoscape add . --map=examples/holoscape/map.atlas
+holoscape add .
 holoscape open
 ```
 

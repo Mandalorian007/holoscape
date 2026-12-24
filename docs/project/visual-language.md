@@ -73,6 +73,7 @@ The film's effects tell a story about a running app. In the product they describ
 | File tag | Agent editing | The files a step edited, over the item they belong to, with lines added and removed. Clicking an item or domain lists all its edits so far |
 | Focus dimming | One domain at a time | Changed or selected items, everything else quiet |
 | Lit path | One order's journey | Everything connected to a selected item |
+| Outline only | Not built yet | On the map, with no code behind it: planned |
 | Red | Live service down | Checker problem, or failing build or tests if we can tell |
 | Beads on bridges | Requests | Unused until they can mean something true |
 

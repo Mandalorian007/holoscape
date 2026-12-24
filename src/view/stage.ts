@@ -42,6 +42,9 @@ export interface StageItem extends Thing {
   /** Height of its block now, and where it is heading. */
   tall: number;
   toTall: number;
+  /** How much of it is there: 1, or 0 when it is only planned. */
+  solid: number;
+  toSolid: number;
 }
 
 export interface Route {
@@ -84,7 +87,7 @@ export class Stage {
   version = 0;
   private lit: ReadonlySet<string> | null = null;
 
-  set(atlas: Atlas, scene: Scene, motion: Motion, activity?: ReadonlyMap<string, number>, sizes?: ReadonlyMap<string, number>): void {
+  set(atlas: Atlas, scene: Scene, motion: Motion, activity?: ReadonlyMap<string, number>, sizes?: ReadonlyMap<string, number>, ghosts?: ReadonlySet<string>): void {
     const kinds = new Map<string, ItemKind>();
     for (const item of [...atlas.domains.flatMap((d) => d.items), ...atlas.outside]) kinds.set(item.key, item.kind);
     const links = new Map(atlas.links.map((l) => [l.key, l]));
@@ -104,13 +107,14 @@ export class Stage {
       const old = this.items.get(s.key);
       const busy = activity?.get(s.key) ?? 0;
       const toTall = ITEM.h + RISE * Math.min(1, sizes?.get(s.key) ?? 0);
+      const toSolid = ghosts?.has(s.key) ? 0 : 1;
       if (old) {
         if (!same(old.to, to)) this.version++;
-        Object.assign(old, { want: true, to, busy, toTall, island: s.island, nextKind: old.kind === kind ? undefined : kind });
+        Object.assign(old, { want: true, to, busy, toTall, toSolid, island: s.island, nextKind: old.kind === kind ? undefined : kind });
       } else {
         const p = -(turn++ * gap) / motion.item;
         const { key, island } = s;
-        this.items.set(key, { key, island, kind, at: [...to], to, p, want: true, light: 1, hot: 0, heat: 0, busy, tall: toTall, toTall });
+        this.items.set(key, { key, island, kind, at: [...to], to, p, want: true, light: 1, hot: 0, heat: 0, busy, tall: toTall, toTall, solid: toSolid, toSolid });
         this.version++;
       }
     }
@@ -266,6 +270,7 @@ export class Stage {
     this.items.forEach((o, key) => {
       glow(key, o);
       o.tall = ease(o.tall, o.toTall, motion.move);
+      o.solid = ease(o.solid, o.toSolid, motion.move);
       const busy = o.want ? o.busy : 0;
       o.heat = ease(o.heat, busy, busy > o.heat ? motion.flare : motion.settle);
     });

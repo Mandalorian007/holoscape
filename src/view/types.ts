@@ -19,5 +19,7 @@ export interface Note {
   removed: number;
   /** Files besides this one. */
   more: number;
+  /** Whose edit it is, when that is worth saying. */
+  by?: string;
   opacity: number;
 }

@@ -15,6 +15,15 @@ map (.atlas) ─ parse ──┤                 ▲
 
 The same repo, map and version give the same replay.
 
+## Live
+
+```
+git status, git diff ─► watcher ─► live state ─► browser: layout, glow, tags
+(each worktree, each second)       (plain JSON)
+```
+
+The watcher asks git what differs in every worktree, matches the files to parts as history does, and sends the whole state when something changed. The browser does the layout, starting from the places in the replay. [More about live](live.md).
+
 ## In the code
 
 | Folder | |
@@ -23,10 +32,11 @@ The same repo, map and version give the same replay.
 | `src/layout` | Places islands and parts, routes bridges. Pure functions |
 | `src/history` | Reads git, finds evidence, assembles replays |
 | `src/replay` | What a replay looks like at a step or a moment |
+| `src/live` | From what git says to a live state, and from there to a picture |
 | `src/map` | Has Claude Code draft a map |
 | `src/view` | The 3D view |
-| `src/site` | Library, player and atlas editor pages |
-| `src/node`, `src/cli.ts` | Library folder, server and command |
+| `src/site` | Library, player, live and atlas editor pages |
+| `src/node`, `src/cli.ts` | Library folder, watcher, server and command |
 
 Languages: the timeline and file tags work for any language. Finding evidence for bridges reads JavaScript and TypeScript (Vue, Svelte and Astro files too), Rust, Python, C and C++. In other languages, bridges appear once both ends exist.
 

@@ -32,6 +32,8 @@ export interface Update {
   activity?: ReadonlyMap<string, number>;
   /** How large each item is, 0 to 1, by key. Larger ones stand taller. */
   sizes?: ReadonlyMap<string, number>;
+  /** Items without code yet, by key. They are drawn as outlines. */
+  ghosts?: ReadonlySet<string>;
   /** Places the camera keeps in view. The islands of the scene when left out. */
   frame?: Box[];
   /** Lands on this state at once instead of building up to it. */
@@ -290,7 +292,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   return {
     update(next) {
       ({ atlas, scene, speed = 1 } = next);
-      stage.set(atlas, scene, theme.motion, next.activity, next.sizes);
+      stage.set(atlas, scene, theme.motion, next.activity, next.sizes, next.ghosts);
       camera.headroom = next.sizes ? RISE * 0.7 : 0;
       camera.frame(next.frame ?? scene.islands);
       const domains = new Set(scene.islands.map((i) => i.domain).filter((d) => d !== 'outside')).size;

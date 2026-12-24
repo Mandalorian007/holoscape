@@ -24,7 +24,7 @@ export interface Commit {
 }
 
 /** Written by package managers, often thousands of lines at a time. */
-const LOCK_FILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|bun\.lockb?|(yarn|Cargo|poetry|uv|Gemfile|composer|Pipfile)\.lock|go\.sum)$/;
+export const LOCK_FILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|bun\.lockb?|(yarn|Cargo|poetry|uv|Gemfile|composer|Pipfile)\.lock|go\.sum)$/;
 
 const git = (repo: string, args: string[], input?: string): Buffer =>
   execFileSync('git', ['-C', repo, '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', ...args], {

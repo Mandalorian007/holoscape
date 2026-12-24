@@ -56,6 +56,16 @@ Any of them can be reversed.
 - **Maps can be given.** Nobody should have to send code to a model to try this.
 - **The library moved to `~/.holoscape`,** since an installed command has no folder of its own.
 
+## Live, 2026-12-24
+
+- **Git is the only source.** No agent hooks. Uncommitted work is the main signal, and work that is committed but not merged is a quieter one.
+- **Ask git every second instead of listening for file events.** On a Mac the events came 17 seconds late in a test, and on Linux they need a listener per folder. `git status` took 20 to 50 ms on repos of up to 2,000 files.
+- **One lane per worktree.** It is the one kind of *who* that git knows.
+- **The map belongs in the repo,** as `holoscape.atlas`. A branch that adds a part adds its line too, and the live map is the main branch's plus what the worktrees add.
+- **Code on no line still shows up.** It gets a part of its own near its neighbors, or on an island called Unmapped. That part is never written to the map: people or agents do that.
+- **A line without code is a plan.** It is drawn as an outline, where checking used to drop it.
+- **The feed is a whole state, not a list of events.** A visitor who comes late or loses the connection needs nothing else.
+
 ## Open: answered by using it
 
 - **Do you watch the map or the app?** If it is only ever the app, Holoscape shrinks to a small strip and the atlas stays as agent context.

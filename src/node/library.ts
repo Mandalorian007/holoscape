@@ -4,14 +4,16 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { build, readPast, type Built } from '../history/build.ts';
 import { draft, draftGone, percent } from '../map/draft.ts';
-import type { About } from '../replay/types.ts';
+import type { Lock } from '../layout/index.ts';
+import type { About, Replay } from '../replay/types.ts';
+import { REPO_MAP } from './watch.ts';
 
 export interface AddOptions {
   /** Folder that holds the library. `defaultHome()` when left out. */
   home?: string;
   /** Folder name within the library. The name of the repo's own folder when left out. */
   name?: string;
-  /** Map file to use. No model is asked for anything when this is given. */
+  /** Map file to use, instead of `holoscape.atlas` in the repo. No model is asked for anything when there is either. */
   map?: string;
   /** Map of the parts that are gone, to go with `map`. */
   retired?: string;
@@ -54,7 +56,10 @@ export async function addRepo(where: string, options: AddOptions = {}): Promise<
     throw new Error(`The library already has a "${name}", from ${source}. Pick another name for this one, or give the same name if the repo has moved.`);
   }
 
-  const given = options.map === undefined ? undefined : readFileSync(options.map, 'utf8');
+  const own = join(repo, REPO_MAP);
+  if (redraw && options.map === undefined && existsSync(own)) throw new Error(`This repo keeps its own map. Edit ${own}, or delete it to have one drafted`);
+  const from = options.map ?? (existsSync(own) ? own : undefined);
+  const given = from === undefined ? undefined : readFileSync(from, 'utf8');
   const past = readPast(repo);
   mkdirSync(folder, { recursive: true });
   if (options.retired !== undefined) {
@@ -64,7 +69,16 @@ export async function addRepo(where: string, options: AddOptions = {}): Promise<
     writeFileSync(retiredFile, gone);
   }
   let retired = !redraw && existsSync(retiredFile) ? readFileSync(retiredFile, 'utf8') : undefined;
-  const check = (atlas: string) => build(past, atlas, retired);
+  // What people know of the map stays where it is, unless they ask for a new one.
+  const lockIn = (file: string): Lock | undefined => {
+    try {
+      return redraw ? undefined : (JSON.parse(readFileSync(join(folder, file), 'utf8')) as Replay).lock;
+    } catch {
+      return undefined;
+    }
+  };
+  const locks = { wide: lockIn('replay.json'), tall: lockIn('tall.json') };
+  const check = (atlas: string) => build(past, atlas, retired, locks);
   const kept = existsSync(atlasFile) ? readFileSync(atlasFile, 'utf8') : undefined;
   let text = given ?? kept;
   let built: Built;
@@ -109,7 +123,7 @@ export async function addRepo(where: string, options: AddOptions = {}): Promise<
   return {
     name,
     about,
-    mapFile: atlasFile,
+    mapFile: from ?? atlasFile,
     placed: percent(report.code),
     problems,
     inferred,

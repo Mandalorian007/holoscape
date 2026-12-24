@@ -1,0 +1,136 @@
+@import '../player/page.css';
+
+#state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+}
+#state::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #7f98ae;
+}
+#state.on::before {
+  background: #6fe39a;
+}
+#replay {
+  grid-area: 1 / 3 / 3 / 4;
+  place-self: center end;
+  padding: 12px 0;
+  color: #8fd0ff;
+}
+/* The list of work is always there, so the legend keeps its corner. */
+main:has(#details:not([hidden])) .legend {
+  display: block;
+}
+#details .lane {
+  padding: 6px 0 10px;
+  border-top: 1px solid #16273a;
+}
+#details .lane > .title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: calc(100% + 16px);
+  min-height: 36px;
+  margin-inline: -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#details .lane > .title:hover,
+#details button.file:hover {
+  background: #15293d;
+}
+#details .lane > .title[aria-pressed='true'] {
+  background: #23415f;
+}
+#details .lane b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#details button.file {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#details button.file:disabled {
+  color: inherit;
+  cursor: default;
+}
+#details .fresh .name {
+  color: #ffc46b;
+}
+#details .gone .name {
+  text-decoration: line-through;
+}
+#details .ago {
+  flex: none;
+  min-width: 34px;
+  color: #9db6cc;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#details .group {
+  margin: 8px 0 2px;
+  color: #d7e6f5;
+  font-weight: 500;
+}
+#details code {
+  display: block;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #15293d;
+  color: #fff;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+@media (max-width: 759px) {
+  #details {
+    height: 36%;
+  }
+  #replay {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  #state {
+    font-size: 22px;
+  }
+}
+@media (min-width: 760px) {
+  .legend {
+    width: 366px;
+  }
+}
+#details .fold {
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8fd0ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}

@@ -4,12 +4,13 @@ import { parseArgs } from 'node:util';
 import { addRepo, serve } from './node/index.ts';
 
 const USAGE = `holoscape add <repo>    Adds a git repo to your library, or brings it up to date
-holoscape open          Serves your library to this machine
+holoscape open          Serves your library to this machine: every replay, and every repo live
 
 add
-  --map=<file>     Use this map. Without it, Claude Code reads the repo and drafts one
+  --map=<file>     Use this map. Without it, holoscape.atlas in the repo is used, and without
+                   that, Claude Code reads the repo and drafts one
   --retired=<file> Map of the parts that are gone, to go with --map
-  --redraw         Draft the map again. The old one is kept beside it
+  --redraw         Draft the map again and lay it out afresh. The old one is kept beside it
   --model=<model>  Claude model for drafting (opus)
   --name=<name>    Name in the library (the name of the repo's folder)
 

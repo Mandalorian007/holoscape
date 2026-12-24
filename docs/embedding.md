@@ -44,7 +44,47 @@ view.update({ atlas, scene, activity: new Map([['orders.checkout', 1]]) });
 view.note([{ item: 'orders.checkout', file: 'cart.ts', added: 12, removed: 3, more: 0, opacity: 1 }]);
 ```
 
-`activity` makes parts glow, from 0 to 1. `note` shows tags for edited files. Your program supplies both: Holoscape does not watch files itself.
+`activity` makes parts glow, from 0 to 1. `note` shows tags for edited files. Your program can supply both, or let Holoscape watch a repo.
+
+## Show live work
+
+On the machine with the repo:
+
+```ts
+import { watchRepo } from 'holoscape/node';
+
+const watcher = watchRepo('../shop', {
+  map: 'shop.atlas', // Only used when the repo has no holoscape.atlas of its own.
+  onChange: (live) => socket.send(JSON.stringify(live)),
+  onError: (error) => console.error(error.message),
+});
+// Someone new: watcher.latest(). Nobody left: watcher.close().
+```
+
+`live` is the whole state, as plain JSON: the map, and for each worktree its branch, last commit and changed files. It holds paths and line counts, no code. Send it over whatever connection you have.
+
+In the browser:
+
+```ts
+import { livePictures, type Live } from 'holoscape';
+
+const picture = livePictures({ shape: element.clientWidth / element.clientHeight });
+let live: Live | undefined;
+let ahead = 0; // Between the two clocks.
+
+socket.onmessage = ({ data }) => {
+  live = JSON.parse(data) as Live;
+  ahead = live.now - Date.now();
+};
+setInterval(() => {
+  if (!live) return;
+  const { update, notes } = picture(live, Date.now() + ahead);
+  view.update(update);
+  view.note(notes);
+}, 1000);
+```
+
+The glow cools down with time, which is why it is drawn again each second. To keep the places of a replay, pass `{ lock: replay.lock }`. A third argument, the `id` of a worktree, shows that one alone.
 
 ## Show a replay
 
@@ -63,7 +103,7 @@ view.update(picture(replay.steps.length - 1));
 
 | Method | |
 | --- | --- |
-| `update({ atlas, scene, activity?, sizes?, frame?, jump?, speed? })` | Shows a state. `jump` skips the animation, `sizes` sets heights from 0 to 1, `frame` lists the places to keep in view |
+| `update({ atlas, scene, activity?, sizes?, ghosts?, frame?, jump?, speed? })` | Shows a state. `jump` skips the animation, `sizes` sets heights from 0 to 1, `ghosts` are parts to draw as outlines, `frame` lists the places to keep in view |
 | `note(notes)` | Replaces the file tags |
 | `select(key \| null)` | Lights a part (`orders.checkout`) or an island (`orders`) and what it connects to |
 | `cover({ top, right, bottom })` | Keeps the map clear of your own controls, in pixels |
@@ -93,7 +133,7 @@ console.log(added.placed, added.problems);
 const { url, server } = await serve({ home: './maps' });
 ```
 
-Without `map`, `addRepo` starts Claude Code the first time, see [privacy](privacy.md). To build a replay without the library, use `build(readPast(repo), atlasText)`: its `wide` and `tall` are replays.
+Without `map` and without a `holoscape.atlas` in the repo, `addRepo` starts Claude Code the first time, see [privacy](privacy.md). To build a replay without the library, use `build(readPast(repo), atlasText)`: its `wide` and `tall` are replays.
 
 ## Bundlers
 

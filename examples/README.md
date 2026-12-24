@@ -4,7 +4,7 @@ Real maps of public repos. Each was drafted by Claude Code or written by hand, a
 
 | Example | What it shows |
 | --- | --- |
-| [holoscape](holoscape/map.atlas) | This repo |
+| [holoscape](../holoscape.atlas) | This repo. The map lies at its root, where `add` finds it by itself |
 | [last-rune](last-rune/map.atlas) | A [puzzle game](https://github.com/Mandalorian007/last-rune). An engine moved out to its own repo along the way, so it has a [map of parts that are gone](last-rune/retired.atlas) |
 | [thunderclap-engine](thunderclap-engine/map.atlas) | A [game engine](https://github.com/Mandalorian007/thunderclap-engine) in TypeScript with a server in Rust |
 

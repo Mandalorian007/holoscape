@@ -229,7 +229,7 @@ export class Labels {
   ): void {
     const { element, w, h } = this.tagFor(key, words, border);
     const middle = this.camera.project(at);
-    const { width, height } = this.camera;
+    const { width, height } = this.camera.free;
     if (middle.x < 0 || middle.x > width || middle.y < 0 || middle.y > height) return;
     const x = Math.min(width - w / 2 - 4, Math.max(w / 2 + 4, middle.x));
     const spot = rows.map((r) => ({ x, y: middle.y + r * h, w, h })).find((b) => !taken.some((t) => overlap(b, t)));
@@ -246,7 +246,7 @@ export class Labels {
     if (!o || o.p < 0.3 || o.light < 0.6) return;
     const [x, y, z] = o.at as [number, number, number];
     const top = this.camera.project(new Vector3(x, y + o.tall + 0.45, z));
-    const { width, height } = this.camera;
+    const { width, height } = this.camera.free;
     if (top.x < 0 || top.x > width || top.y < 0 || top.y > height) return;
     const key = `note ${note.item}`;
     const { element, w, h } = this.noteFor(key, note, palette.css(stage.islands.get(o.island)));
@@ -268,8 +268,8 @@ export class Labels {
     beam.style.height = `${(top.y - spot.y - h / 2 + 6).toFixed(1)}px`;
   }
 
-  private noteFor(key: string, { file, added, removed, more }: Note, color: string): Tag {
-    const words = [file, added && `+${added}`, removed && `−${removed}`, more && `${more} more ${more > 1 ? 'files' : 'file'}`].map((part) => part || '');
+  private noteFor(key: string, { file, added, removed, more, by }: Note, color: string): Tag {
+    const words = [file, added && `+${added}`, removed && `−${removed}`, more && `${more} more ${more > 1 ? 'files' : 'file'}`, by].map((part) => part || '');
     let tag = this.tags.get(key);
     if (tag?.element.dataset.words !== words.join('|')) {
       tag?.element.remove();
@@ -281,7 +281,7 @@ export class Labels {
         if (!part) return;
         const span = document.createElement('span');
         span.textContent = part;
-        span.style.cssText = i ? `color:${['', '#6fe39a', '#ff9d8a', '#9db6cc'][i]}` : 'max-width:190px;overflow:hidden;text-overflow:ellipsis';
+        span.style.cssText = i ? `color:${['', '#6fe39a', '#ff9d8a', '#9db6cc', '#9db6cc'][i]};${i === 4 ? 'max-width:130px;overflow:hidden;text-overflow:ellipsis;font-weight:400' : ''}` : 'max-width:190px;overflow:hidden;text-overflow:ellipsis';
         element.append(span);
       });
       const beam = document.createElement('i');

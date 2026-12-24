@@ -41,6 +41,12 @@ pay.charge -> outside.stripe
 | Comments | Lines starting with `#` |
 | Title | A first line `# Name: what it is` names the repo in the library |
 
+## Where the map lives
+
+Best in the repo itself, as `holoscape.atlas` at its root. Then it changes in the same commit as the code, each worktree can have its own version, and agents can read and edit it. `holoscape add` and the [live view](live.md) use it before any other.
+
+Without one, the map in your library is used.
+
 ## Parts that are gone
 
 A replay shows the past, and today's map does not. `retired.atlas` describes what existed and is gone, in the same format:

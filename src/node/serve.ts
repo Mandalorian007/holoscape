@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { defaultHome } from './library.ts';
+import { watchRepo, type Watcher } from './watch.ts';
 
 export interface ServeOptions {
   /** Any free port when left out or 0. */
@@ -58,7 +59,75 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
     return page;
   }
 
-  /** The replays there are now. Only these three files of each are ever sent, never the map or anything beside it. */
+  /** The repo behind a replay, while it is still where it was. */
+  function repoOf(name: string): string | undefined {
+    try {
+      const repo = readFileSync(join(home, name, 'repo.txt'), 'utf8').trim();
+      return existsSync(join(repo, '.git')) ? repo : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  // A repo is watched while someone looks at it, once for all who do.
+  interface Watched {
+    watcher: Watcher;
+    visitors: Set<ServerResponse>;
+    trouble?: string;
+    leaving?: NodeJS.Timeout;
+  }
+  const watched = new Map<string, Watched>();
+  const tell = (to: Iterable<ServerResponse>, event: string, what: unknown) => {
+    for (const visitor of to) visitor.write(`event: ${event}\ndata: ${JSON.stringify(what)}\n\n`);
+  };
+
+  function follow(name: string, repo: string, visitor: ServerResponse): void {
+    visitor.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    const lockIn = (file: string) => (JSON.parse(fresh(join(home, name, file)).plain.toString()) as { lock: unknown }).lock;
+    const { title } = JSON.parse(fresh(join(home, name, 'about.json')).plain.toString()) as { title: string };
+    tell([visitor], 'hello', { title, locks: { wide: lockIn('replay.json'), tall: lockIn('tall.json') } });
+    let entry: Watched | undefined = watched.get(name);
+    if (!entry) {
+      const visitors = new Set<ServerResponse>();
+      const made: Watched = {
+        visitors,
+        watcher: watchRepo(repo, {
+          map: join(home, name, `${name}.atlas`),
+          onChange: (live) => {
+            delete made.trouble;
+            tell(visitors, 'live', live);
+          },
+          onError: ({ message }) => {
+            console.error(message);
+            made.trouble = 'The repo could not be read. Trying again.';
+            tell(visitors, 'trouble', made.trouble);
+          },
+        }),
+      };
+      watched.set(name, (entry = made));
+    }
+    const { visitors, watcher } = entry;
+    clearTimeout(entry.leaving);
+    visitors.add(visitor);
+    const latest = watcher.latest();
+    // The clock is that of this moment, or a quiet repo would look as if time stood still.
+    if (latest) tell([visitor], 'live', { ...latest, now: Date.now() });
+    if (entry.trouble) tell([visitor], 'trouble', entry.trouble);
+    const beat = setInterval(() => visitor.write(':\n\n'), 20_000);
+    visitor.on('close', () => {
+      clearInterval(beat);
+      visitors.delete(visitor);
+      if (visitors.size) return;
+      clearTimeout(entry.leaving);
+      entry.leaving = setTimeout(() => {
+        watcher.close();
+        watched.delete(name);
+      }, 10_000);
+      entry.leaving.unref();
+    });
+  }
+
+  /** The replays there are now. Only these three files of each are ever sent as they are, never the map or anything beside it. */
   function replays(): Map<string, Page | (() => Page)> {
     const found = new Map<string, Page | (() => Page)>();
     const list: object[] = [];
@@ -68,7 +137,7 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
       try {
         const about = JSON.parse(fresh(at('about.json')).plain.toString()) as object;
         const version = Math.max(statSync(at('replay.json')).mtimeMs, statSync(at('tall.json')).mtimeMs);
-        list.push({ name: entry.name, version, ...about });
+        list.push({ name: entry.name, version, ...(repoOf(entry.name) && { live: true }), ...about });
       } catch {
         continue; // Not a replay, or not finished.
       }
@@ -83,6 +152,14 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
   const server = createServer((request, response) => {
     try {
       const name = request.url!.split('?')[0]!;
+      if (name.startsWith('/live/') && request.method === 'GET') {
+        const which = decodeURIComponent(name.slice(6));
+        // Only a name that is in the library, so that it cannot reach a path.
+        const repo = readdirSync(home).includes(which) ? repoOf(which) : undefined;
+        if (repo) follow(which, repo, response);
+        else response.writeHead(404).end();
+        return;
+      }
       const found = site.get(name) ?? (name.startsWith('/replays') ? replays().get(name) : undefined);
       if (!found || !['GET', 'HEAD'].includes(request.method!)) {
         response.writeHead(found ? 405 : 404).end();
@@ -105,6 +182,13 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
     }
   });
 
+  server.on('close', () => {
+    for (const { watcher, leaving } of watched.values()) {
+      clearTimeout(leaving);
+      watcher.close();
+    }
+    watched.clear();
+  });
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, '127.0.0.1', done));
   return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` };
 }

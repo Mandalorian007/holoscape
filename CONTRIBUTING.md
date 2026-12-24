@@ -17,7 +17,7 @@ Node runs the TypeScript in `src` directly. `pnpm holoscape` needs `pnpm build` 
 | Command | What | About |
 | --- | --- | --- |
 | `pnpm typecheck` | Types | 2 s |
-| `pnpm test` | Map, layout, history and replay | 10 s |
+| `pnpm test` | Map, layout, history, replay and live | 10 s |
 | `pnpm test:visual` | Pages and pictures in a browser | 1 min |
 | `pnpm test:package` | Packs the library and uses it in an empty project | 10 s |
 
@@ -26,8 +26,10 @@ Pictures are compared with `test/visual/snapshots`. If you changed the look on p
 ## Ground rules
 
 - **Nothing moves.** Adding or removing a line never moves what is already on the map. The layout tests check it.
-- `src/atlas`, `src/layout` and `src/replay` stay free of Node and of the page.
+- `src/atlas`, `src/layout`, `src/replay` and `src/live` stay free of Node and of the page.
 - Only `src/map` may start a model.
+- Watching a repo never writes to it, and needs nothing but git.
+- A new part gets its line in [holoscape.atlas](holoscape.atlas).
 - Examples and pictures come from public repos or are made up.
 - Few dependencies. Say in the pull request why a new one is worth it.
 - Plain words in docs, and no claim we cannot back. See [messaging](docs/project/messaging.md).

@@ -48,6 +48,11 @@ export class Camera {
     this.fit();
   }
 
+  /** The part of the picture that no control covers, from the top left. */
+  get free(): { width: number; height: number } {
+    return { width: this.width - this.covered.right, height: this.height - this.covered.bottom };
+  }
+
   cover(edges: Edges): void {
     this.covered = edges;
     this.fit();

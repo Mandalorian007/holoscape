@@ -5,4 +5,5 @@ export { KINDS, type Atlas, type Domain, type Item, type ItemKind, type Kind, ty
 export { formatLock, layout, parseLock, tidyBridges, type Lock } from './layout/index.ts';
 export type { LayoutResult, PlacedBridge, PlacedCauseway, PlacedIsland, PlacedItem, Point, Scene } from './layout/types.ts';
 export * from './replay/index.ts';
+export * from './live/index.ts';
 export { picturesOf } from './replay/film.ts';

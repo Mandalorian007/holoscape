@@ -2,7 +2,7 @@
 
 **See what your codebase has become, without reading every diff.**
 
-Holoscape turns a git repo into a map: an island for each domain, a block for each part, bridges where they connect. Then it replays the history on that map, so you can watch the system grow and see where the work went.
+Holoscape turns a git repo into a map: an island for each domain, a block for each part, bridges where they connect. Then it replays the history on that map, so you can watch the system grow, and shows the work that is going on right now, committed or not.
 
 ![A month of work on a game, replayed in 23 seconds: islands appear, bridges connect them, and tags show the files being edited](docs/images/replay.gif)
 
@@ -30,7 +30,7 @@ pnpm install
 pnpm build
 
 # This repo, with the map that comes with it. No AI involved.
-pnpm holoscape add . --map=examples/holoscape/map.atlas
+pnpm holoscape add .
 pnpm holoscape open          # http://127.0.0.1:4620
 ```
 
@@ -63,9 +63,12 @@ It holds names, paths and connections, and no positions or colors. You decide wh
 
 - **A replay** you can play, scrub and click through. Each step shows the files it edited and where they belong.
 - **Places that stay put.** A part keeps its spot through the whole history, so you learn the map like a neighborhood.
+- **The work of this moment.** Uncommitted edits light up within a second or two, in every git worktree at once. No agent hooks, no setup: it reads git.
 - **A library** of all the repos you have added, on one page on your own machine.
 - **A video** of any replay, made in the browser at 1080p. Nothing is uploaded.
 - **A view to embed**, with your own theme and data.
+
+![The live view: three worktrees at work, with made-up edits](docs/images/live.jpg)
 
 ![The player at the end of a replay, with a timeline of all changes](docs/images/player.jpg)
 
@@ -84,12 +87,13 @@ The core is plain data and runs anywhere. The view needs a browser with WebGL 2.
 
 ## Where it stands
 
-Early, and honest about it. The map, layout, replay, library, video and embeddable view work and are tested. The API may still change between versions. Holoscape does **not** watch agents live yet: that is [what comes next](docs/roadmap.md).
+Early, and honest about it. The map, layout, replay, live view, library, video and embeddable view work and are tested. The live view is the newest part. The API may still change between versions. See [what comes next](docs/roadmap.md).
 
 ## Docs
 
 - [Getting started](docs/getting-started.md): your first map, and how to improve it
 - [Jobs](docs/jobs.md): who it is for, alternatives, when not to use it
+- [Live](docs/live.md): what it watches, and what happens to code that is not on the map
 - [Atlas format](docs/atlas-format.md) · [Command line](docs/cli.md) · [Embedding](docs/embedding.md)
 - [Privacy](docs/privacy.md) · [How it works](docs/how-it-works.md) · [Roadmap](docs/roadmap.md)
 - [Examples](examples/)

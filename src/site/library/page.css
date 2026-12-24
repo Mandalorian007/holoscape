@@ -35,6 +35,31 @@ h1 {
   color: inherit;
   text-decoration: none;
 }
+#library li {
+  position: relative;
+}
+#library a.live {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-color: #2b4763;
+  border-radius: 22px;
+  background: #0d1a2a;
+  color: #fff;
+  font-weight: 500;
+}
+#library a.live::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6fe39a;
+}
 #library a:hover {
   border-color: #4d7ba6;
 }

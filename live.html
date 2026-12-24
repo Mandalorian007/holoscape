@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b12" />
+    <title>Live</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <a id="home" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" /></svg><span></span></a>
+      <div id="when"><strong id="state" role="status">Connecting</strong></div>
+      <div id="subject"></div>
+      <a id="replay">Replay its history</a>
+    </header>
+    <main>
+      <div id="picture"></div>
+      <details id="legend" class="legend"><summary>Legend</summary><div></div></details>
+      <section id="details" aria-label="Work"></section>
+    </main>
+    <script type="module" src="/src/site/live/main.ts"></script>
+  </body>
+</html>

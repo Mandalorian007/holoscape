@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { madeUpReplay } from '../../../test/replay.ts';
-import { editsOf, notesAt, notesDuring, shortName } from './edits.ts';
+import { shortName } from '../../atlas/names.ts';
+import { editsOf, notesAt, notesDuring } from './edits.ts';
 import { filmOf } from '../../replay/film.ts';
 
 const replay = madeUpReplay();

@@ -1,5 +1,5 @@
 import type { ItemKind } from '../../atlas/types.ts';
-import type { Replay } from '../../replay/index.ts';
+import type { Atlas } from '../../atlas/types.ts';
 import { kindPictures } from '../../view/index.ts';
 
 export const KINDS: Record<ItemKind, { name: string; about: string }> = {
@@ -19,8 +19,8 @@ export const KINDS: Record<ItemKind, { name: string; about: string }> = {
 };
 const SIZE = 34;
 
-/** Explains the shapes this replay uses, and what height, light and lines mean. */
-export function drawLegend(element: HTMLElement, { atlas }: Replay): void {
+/** Explains the shapes this map uses, and what height, light and lines mean. */
+export function drawLegend(element: HTMLElement, { atlas }: { atlas: Atlas }, extra: string[] = []): void {
   const used = new Set<ItemKind>([...atlas.domains.flatMap((d) => d.items), ...atlas.outside].map((i) => i.kind));
   const kinds = (Object.keys(KINDS) as ItemKind[]).filter((kind) => used.has(kind));
   const pictures = kindPictures(kinds, SIZE);
@@ -40,7 +40,7 @@ export function drawLegend(element: HTMLElement, { atlas }: Replay): void {
   }
   const more = document.createElement('p');
   more.textContent = ['Taller: more code.', 'Glowing: being worked on.', 'A line takes the color of what it uses.']
-    .concat(atlas.links.some((l) => l.type === 'event') ? ['Dashed: an event.'] : [])
+    .concat(atlas.links.some((l) => l.type === 'event') ? ['Dashed: an event.'] : [], extra)
     .join(' ');
   element.replaceChildren(list, more);
 }
