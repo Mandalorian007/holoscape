@@ -1,0 +1,68 @@
+# Holoscape: your codebase as a living map
+map
+  rules  atlas      src/atlas/*
+  job    drafting   src/map/* scripts/map/*
+  asset  samples    atlases/* examples/*
+
+layout
+  rules  plots      src/layout/*
+  rules  bridges    src/layout/routing.ts
+  rules  names      src/layout/labels.ts
+  db     lock       src/layout/lock.ts
+
+history
+  job    git-log    src/history/* scripts/replay/*
+  rules  evidence   src/history/evidence.ts src/history/imports.ts scripts/replay/evidence.ts scripts/replay/imports.ts
+  rules  steps      src/replay/* src/player/film*
+
+view
+  api    mount      src/view/*
+  engine glass      src/view/glass.ts src/view/shaders.ts src/view/shapes.ts src/view/theme.ts
+  engine motion     src/view/stage* src/view/camera.ts
+  engine labels     src/view/labels.ts src/view/legend.ts
+
+site
+  page   library    src/site/library/* src/library/* index.html library.html
+  page   player     src/site/player/* src/player/* player.html
+  job    video      src/site/player/record.ts src/site/player/save.ts src/player/record.ts src/player/save.ts
+  page   editor     src/site/editor/* src/view/dev/* editor.html
+
+command
+  tool   cli        src/cli.ts
+  api    add        src/node/library.ts scripts/holoscape.ts
+  api    serve      src/node/serve.ts scripts/serve.ts
+
+checks
+  tool   screens    test/visual/* test/replay.ts playwright.config.ts
+  tool   package    test/package.mjs .github/* vite.config.ts
+
+command.cli -> command.add
+command.cli -> command.serve
+command.add -> map.drafting
+command.add -> history.git-log
+command.serve ~> site.library "replays"
+map.drafting -> outside.claude-code
+map.drafting -> history.git-log
+history.git-log -> map.atlas
+history.git-log -> layout.plots
+history.git-log -> history.evidence
+history.git-log -> history.steps
+layout.plots -> map.atlas
+layout.plots -> layout.bridges
+layout.plots -> layout.names
+layout.plots -> layout.lock
+view.mount -> layout.plots
+view.mount -> view.glass
+view.mount -> view.motion
+view.mount -> view.labels
+site.player -> view.mount
+site.player -> history.steps
+site.player -> site.video
+site.video -> history.steps
+site.library -> history.steps
+site.library -> site.player
+site.editor -> view.mount
+site.editor -> layout.plots
+site.editor -> map.samples
+checks.screens -> site.player
+checks.package -> command.cli

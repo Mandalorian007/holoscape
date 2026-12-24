@@ -2,20 +2,10 @@ import { MeshBasicMaterial, Vector3, type Object3D } from 'three';
 import { BatchedText, Text } from 'troika-three-text';
 import type { Camera } from './camera.ts';
 import { smooth, type Palette } from './glass.ts';
-import { displayName } from './names.ts';
+import { displayName } from '../atlas/names.ts';
 import { ISLAND, ITEM } from './shapes.ts';
 import type { Stage, StageIsland, StageItem } from './stage.ts';
-
-/** A file being edited, shown above its item. */
-export interface Note {
-  item: string;
-  file: string;
-  added: number;
-  removed: number;
-  /** Files besides this one. */
-  more: number;
-  opacity: number;
-}
+import type { Note } from './types.ts';
 
 /** Letter heights from the film, in world units. */
 const ISLAND_SIZE = 0.25;

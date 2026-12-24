@@ -1,0 +1,108 @@
+# ThunderClap: WebGPU game engine with a Rust game server
+game
+  api     boot           src/index.ts src/core/game* src/kit/*
+  engine  loop           src/core/* src/quality/*
+  db      saves          src/save/*
+  engine  sound          src/audio/*
+
+hosts
+  api     web            src/host/*
+  engine  screen         src/platform/*
+  api     desktop        packages/host-electron/*
+  api     mobile         packages/host-capacitor/*
+  api     pwa            packages/host-pwa/*
+
+render
+  engine  renderer       src/render/*
+  engine  retained-core  src/render/core/* src/render/core-shadow*
+  rules   materials      src/render/material.ts src/render/standard* src/render/pbr-wgsl.ts src/render/lights* src/render/shadow.ts src/render/wgsl* src/render/texture* src/render/compressed.ts src/render/mipmap*
+  engine  2d-kit         src/render/tile-layer* src/render/flipbook* src/render/parallax* src/render/camera-2d*
+
+effects
+  engine  post           src/post/*
+  engine  particles      src/fx/particles* src/fx/effects/* src/fx/emit-surface.ts src/fx/random.ts
+  engine  world-fx       src/fx/*
+
+content
+  asset   gltf-assets    src/assets/*
+  rules   animation      src/anim/* src/tween/*
+  asset   part-models    src/models/*
+  engine  actors         src/actors/*
+
+world
+  engine  voxels         src/voxel/*
+  rules   geometry       src/geom/*
+  rules   collision      src/geom/collide/*
+  rules   navigation     src/nav/*
+
+controls
+  api     actions        src/input/*
+  engine  look-follow    src/input/look* src/input/follow* src/input/gyro* src/input/touch-zones*
+  live    vr             src/xr/* src/platform/xr* src/host/xr* src/kit/xr* src/input/xr-source*
+
+interface
+  page    overlay        src/ui/*
+  page    spec-panels    src/ui/spec/*
+  page    world-panels   src/ui/world-panel/*
+  asset   i18n           src/i18n/*
+
+online
+  live    session        src/net/*
+  rules   wire           crates/tc-wire/* crates/tc-wire-derive/* crates/tc-tsgen/* src/net/wire* src/net/schema*
+  job     events         src/events/* src/analytics/*
+  auth    stormwatch     src/stormwatch/*
+
+server
+  api     front          crates/thunderclap-server/* crates/tc-admin/*
+  engine  sim            crates/tc-sim/*
+  db      event-log      crates/tc-store/*
+  auth    accounts       crates/tc-auth/*
+  live    sockets        crates/tc-net/* crates/tc-stream/*
+
+workshop
+  page    templates      templates/*
+  page    demos          demos/* examples/*
+  page    harness        harness/* vite.harness.config.ts vite.discord-probe.config.ts
+  tool    e2e            e2e/* playwright.config.ts
+  tool    checks         scripts/* api/* .github/* src/testing/* src/render/fake-gpu* vitest.config.ts
+
+workshop.templates -> game.boot
+workshop.templates -> server.front "arena"
+workshop.demos -> render.renderer
+workshop.demos -> content.animation
+workshop.demos -> world.navigation
+workshop.e2e -> workshop.harness
+workshop.harness -> game.boot
+game.boot -> game.loop
+game.boot -> game.sound
+game.boot -> hosts.screen
+game.boot -> render.renderer
+game.boot -> effects.post
+game.boot -> effects.particles
+game.boot -> controls.actions
+game.boot -> controls.vr
+game.boot -> interface.overlay
+game.saves -> hosts.web "storage"
+hosts.desktop -> hosts.web
+hosts.mobile -> hosts.web
+hosts.pwa -> hosts.web
+render.renderer -> render.retained-core
+render.renderer -> render.materials
+effects.post -> render.renderer
+effects.world-fx -> render.renderer
+world.voxels -> render.retained-core
+content.actors -> render.retained-core
+content.actors -> content.part-models
+content.part-models -> world.geometry
+content.gltf-assets -> content.animation
+interface.world-panels -> controls.actions "rays"
+online.events -> game.saves "outbox"
+online.events ~> online.stormwatch "batches"
+online.stormwatch -> outside.stormwatch
+online.session -> server.sockets
+server.sockets -> online.wire
+server.front -> server.sim
+server.front -> server.accounts
+server.sim -> online.wire
+server.sim -> server.sockets
+server.sim -> server.event-log

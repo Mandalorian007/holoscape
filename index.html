@@ -2,17 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b12" />
     <title>Holoscape</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <main id="picture"></main>
-    <aside>
-      <select id="picker" aria-label="Atlas"></select>
-      <textarea id="editor" aria-label="Atlas text" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-      <ol id="problems" aria-label="Problems" aria-live="polite"></ol>
-    </aside>
-    <script type="module" src="/src/view/dev/main.ts"></script>
+    <h1>Holoscape</h1>
+    <ul id="library"></ul>
+    <p id="trouble" role="status" hidden></p>
+    <script type="module" src="/src/site/library/main.ts"></script>
   </body>
 </html>

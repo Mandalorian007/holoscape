@@ -1,32 +1,100 @@
 # Holoscape
 
-See your codebase come alive. An agent keeps one small text file up to date, the **atlas**, and Holoscape turns it into a living picture of the system while the work happens.
+**See what your codebase has become, without reading every diff.**
 
-![The film's food delivery app: glass islands for each domain, joined by bridges](docs/prototype/stills/3-whole-system.jpg)
+Holoscape turns a git repo into a map: an island for each domain, a block for each part, bridges where they connect. Then it replays the history on that map, so you can watch the system grow and see where the work went.
 
-*A still from the scripted concept film. The replay player below is built; live view is not.*
+![A month of work on a game, replayed in 23 seconds: islands appear, bridges connect them, and tags show the files being edited](docs/images/replay.gif)
 
-## Watch a repo's history
+*379 steps of [The Last Rune](https://github.com/Mandalorian007/last-rune), a puzzle game with public code.*
+
+## What people use it for
+
+| When… | Holoscape helps you… |
+| --- | --- |
+| agents or teammates changed more than you could follow | see which parts grew, appeared or went away |
+| you come back to a repo after weeks | get the whole system in your head again in a minute |
+| you have to explain a system to someone | show a picture with your own names in it, or send a video |
+| your tool should show architecture | put the map in your own page with a few lines of code |
+
+More on [these jobs, and when to use something else](docs/jobs.md).
+
+## Try it
+
+You need Node 22 or later, [pnpm](https://pnpm.io) and git. Holoscape is not on npm yet, so run it from a clone:
 
 ```sh
+git clone https://github.com/Mandalorian007/holoscape.git
+cd holoscape
 pnpm install
 pnpm build
-pnpm holoscape ../some-repo   # an agent drafts the map, then the history is read
-pnpm serve 4620               # http://127.0.0.1:4620 lists every repo you have added
+
+# This repo, with the map that comes with it. No AI involved.
+pnpm holoscape add . --map=examples/holoscape/map.atlas
+pnpm holoscape open          # http://127.0.0.1:4620
 ```
 
-The first run asks Claude Code (`claude`) to read the repo and write its atlas, so parts of the code are sent to the model. `.env` files and keys are off limits to it. The repo itself is never changed. Everything lands in `local/<name>/`, which git ignores. Later runs keep the map and take seconds; `--redraw` asks for a new one.
+Then your own:
+
+```sh
+pnpm holoscape add ../your-repo
+```
+
+Without a map, this asks [Claude Code](https://code.claude.com/docs) to read the repo and draft one. That takes some minutes, uses your Claude account, and **sends parts of your code to Anthropic**. To avoid it, [write the map yourself](docs/getting-started.md#write-the-map-yourself): it is a short text file. [What goes where](docs/privacy.md).
+
+Your repo is only ever read.
+
+## The map is a text file
+
+```
+orders
+  page  checkout   app/checkout/*
+  api   order-api  server/orders.ts
+  db    records    db/orders.sql
+
+orders.checkout -> orders.order-api
+orders.order-api -> payments.charge "charge"
+orders.order-api ~> mail.receipts "order placed"
+```
+
+It holds names, paths and connections, and no positions or colors. You decide what your domains are called. A checker compares the map with the code and tells you which lines have nothing behind them, and which busy files are on no part. [The whole format](docs/atlas-format.md).
+
+## What you get
+
+- **A replay** you can play, scrub and click through. Each step shows the files it edited and where they belong.
+- **Places that stay put.** A part keeps its spot through the whole history, so you learn the map like a neighborhood.
+- **A library** of all the repos you have added, on one page on your own machine.
+- **A video** of any replay, made in the browser at 1080p. Nothing is uploaded.
+- **A view to embed**, with your own theme and data.
+
+![The player at the end of a replay, with a timeline of all changes](docs/images/player.jpg)
+
+## Put it in your own page
+
+```ts
+import { layout, parseAtlas } from 'holoscape';
+import { mount } from 'holoscape/view';
+
+const { atlas } = parseAtlas(text);
+const { scene } = layout(atlas);
+mount(document.getElementById('map')!).update({ atlas, scene });
+```
+
+The core is plain data and runs anywhere. The view needs a browser with WebGL 2. [Embedding guide](docs/embedding.md).
+
+## Where it stands
+
+Early, and honest about it. The map, layout, replay, library, video and embeddable view work and are tested. The API may still change between versions. Holoscape does **not** watch agents live yet: that is [what comes next](docs/roadmap.md).
 
 ## Docs
 
-| Doc | What it settles |
-| --- | --- |
-| [Vision](docs/vision.md) | The problem, the bar, what is in and out |
-| [Atlas format](docs/atlas-format.md) | The text file agents write |
-| [Visual language](docs/visual-language.md) | How it looks and moves, with the film's real values |
-| [Layout](docs/layout.md) | The hard part: rules, method, tests, research |
-| [Roadmap](docs/roadmap.md) | Build order and what "done" means at each step |
-| [Decisions](docs/decisions.md) | Calls made, conflicts found, questions still open |
-| [Prototype](docs/prototype/) | The original concept page and film, unmodified |
+- [Getting started](docs/getting-started.md): your first map, and how to improve it
+- [Jobs](docs/jobs.md): who it is for, alternatives, when not to use it
+- [Atlas format](docs/atlas-format.md) · [Command line](docs/cli.md) · [Embedding](docs/embedding.md)
+- [Privacy](docs/privacy.md) · [How it works](docs/how-it-works.md) · [Roadmap](docs/roadmap.md)
+- [Examples](examples/)
+- [Contributing](CONTRIBUTING.md), and the [project notes](docs/project/) behind the design
 
-The concept comes from the original Holoscape concept, copied on 2026-12-23. In these docs, **Added** marks anything that is not from the artifact.
+## License
+
+[MIT](LICENSE). The font is Inter, under the [SIL Open Font License](src/view/fonts/LICENSE).

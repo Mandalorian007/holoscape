@@ -1,23 +1,68 @@
 {
   "name": "holoscape",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
+  "description": "See your codebase as a living map, and replay how it was built.",
+  "license": "MIT",
+  "author": "Matthew Fontana",
+  "homepage": "https://github.com/Mandalorian007/holoscape#readme",
+  "bugs": {
+    "url": "https://github.com/Mandalorian007/holoscape/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mandalorian007/holoscape.git"
+  },
+  "keywords": [
+    "architecture",
+    "codebase",
+    "visualization",
+    "git",
+    "replay",
+    "threejs",
+    "coding-agents",
+    "claude-code"
+  ],
   "type": "module",
+  "sideEffects": false,
+  "bin": {
+    "holoscape": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./view": {
+      "types": "./dist/view/index.d.ts",
+      "default": "./dist/view/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "vite",
-    "holoscape": "node scripts/holoscape.ts",
-    "serve": "node scripts/serve.ts",
-    "build": "tsc --noEmit && vite build",
+    "holoscape": "node src/cli.ts",
+    "build": "pnpm typecheck && node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && pnpm build:lib && pnpm build:site",
+    "build:lib": "tsc -p tsconfig.build.json && node -e \"fs.cpSync('src/view/fonts','dist/view/fonts',{recursive:true})\"",
+    "build:site": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:visual": "playwright test"
+    "test:visual": "playwright test",
+    "test:package": "node test/package.mjs",
+    "prepack": "pnpm build"
   },
   "packageManager": "pnpm@10.27.0",
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
-    "mediabunny": "1.66.8",
     "three": "0.188.0",
     "troika-three-text": "0.54.0"
   },
@@ -25,6 +70,7 @@
     "@playwright/test": "1.62.0",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "mediabunny": "1.66.8",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

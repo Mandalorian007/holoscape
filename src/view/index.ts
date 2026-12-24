@@ -2,19 +2,19 @@ import { ACESFilmicToneMapping, Box3, Color, Ray, Raycaster, Scene as World, Vec
 import type { Atlas } from '../atlas/types.ts';
 import type { Scene } from '../layout/types.ts';
 import { Bridges } from './bridges.ts';
-import { Camera, type Box, type Edges } from './camera.ts';
+import { Camera } from './camera.ts';
 import { Glass, Palette } from './glass.ts';
-import { Labels, type Note } from './labels.ts';
+import { Labels } from './labels.ts';
 import { applyTheme, lightUniforms } from './shaders.ts';
 import { ISLAND, ITEM } from './shapes.ts';
 import { RISE, Stage, connectedTo } from './stage.ts';
 import { film, type Theme } from './theme.ts';
+import type { Box, Edges, Note } from './types.ts';
 
-export type { Box } from './camera.ts';
-export type { Note } from './labels.ts';
 export { kindPictures } from './legend.ts';
 export type { Theme } from './theme.ts';
-export { film } from './theme.ts';
+export type { Box, Edges, Note } from './types.ts';
+export { film as filmTheme } from './theme.ts';
 
 export interface MountOptions {
   /** The film's look when left out. */

@@ -1,0 +1,108 @@
+# The Last Rune: a gem-circuit puzzle game for the browser
+altar
+  page   workbench   games/last-rune/scenes/altar/
+  rules  editing     games/last-rune/scenes/altar/board* games/last-rune/scenes/altar/cursor* games/last-rune/scenes/altar/altar-edit.ts games/last-rune/scenes/altar/altar-hand.ts
+  rules  circuit     games/last-rune/scenes/altar/altar-circuit.ts games/last-rune/scenes/altar/circuit-* games/last-rune/scenes/altar/reach* games/last-rune/scenes/altar/amp-idle* games/last-rune/scenes/altar/rest-turn* games/last-rune/scenes/altar/socket-looks* games/last-rune/scenes/altar/capacitor.test.ts
+  engine strike      games/last-rune/scenes/altar/strike* games/last-rune/scenes/altar/altar-run.ts games/last-rune/scenes/altar/needle* games/last-rune/scenes/altar/clarity.test.ts
+  rules  teaching    games/last-rune/scenes/altar/teach* games/last-rune/scenes/altar/moments* games/last-rune/scenes/altar/hints.ts games/last-rune/scenes/altar/altar-info.ts games/last-rune/scenes/altar/leader.test.ts
+  page   solve       games/last-rune/scenes/altar/solve-scene.ts games/last-rune/scenes/altar/solved-board*
+
+puzzles
+  asset  boards      games/last-rune/content/puzzles/
+  rules  charge-sim  games/last-rune/rules/
+  tool   solver      games/last-rune/rules/solver* games/last-rune/rules/difficulty.ts games/last-rune/content/puzzles/solver-checks.ts games/last-rune/content/puzzles/solve.test.ts games/last-rune/content/puzzles/difficulty.test.ts tools/puzzle.ts
+
+hall
+  page   title       games/last-rune/scenes/title/ games/last-rune/art/hall/title-view.ts
+  page   doorways    games/last-rune/scenes/hall/ games/last-rune/scenes/views.ts
+  engine cathedral   games/last-rune/art/hall/ games/last-rune/shaders/hall-*
+  rules  progression games/last-rune/rules/progression* games/last-rune/content/machines.ts
+
+fuse
+  asset  lines       games/last-rune/content/lines.ts games/last-rune/content/altar-lines.test.ts games/last-rune/content/content.test.ts
+  engine body        games/last-rune/art/props/fuse* games/last-rune/shaders/fuse-shaders.ts
+  asset  voice       games/last-rune/audio/fuse.ts
+  page   caption     games/last-rune/ui/fuse.ts
+
+story
+  page   journal     games/last-rune/scenes/journal/
+  asset  pages       games/last-rune/content/journal.ts
+  page   ending      games/last-rune/scenes/ending/ games/last-rune/content/ending.ts games/last-rune/ui/coffee.ts
+
+art
+  engine materials   games/last-rune/art/materials/ games/last-rune/shaders/
+  asset  gems        games/last-rune/art/materials/gems.ts games/last-rune/art/gem-* games/last-rune/shaders/gem-wgsl.ts
+  asset  props       games/last-rune/art/props/ games/last-rune/shaders/machine-shaders.ts games/last-rune/shaders/alcove-shaders.ts
+  engine storm-bolt  games/last-rune/art/props/storm.ts games/last-rune/art/props/bolt* games/last-rune/shaders/storm-shaders.ts games/last-rune/shaders/bolt-shaders.ts
+  tool   demos       games/last-rune/scenes/_demo/ games/last-rune/scenes/placeholder/ games/last-rune/scenes/stubs/
+
+sound
+  asset  bank        games/last-rune/audio/bank* games/last-rune/audio/voices.ts games/last-rune/audio/theory.ts games/last-rune/audio/dsp.test.ts
+  engine music       games/last-rune/audio/music.ts games/last-rune/audio/moods.ts
+  job    pre-render  games/last-rune/audio/ scripts/audio-check.mjs
+
+game
+  api    boot        index.html games/last-rune/main.ts games/last-rune/boot-host* games/last-rune/error-gate* games/last-rune/stormwatch/fatal*
+  engine context     games/last-rune/game/ctx.ts games/last-rune/game/actions.ts
+  rules  flow        games/last-rune/game/flow*
+  db     save        games/last-rune/game/save*
+  rules  quality     games/last-rune/game/graphics* games/last-rune/game/settings*
+
+menus
+  page   codex       games/last-rune/ui/codex* games/last-rune/content/codex*
+  page   settings    games/last-rune/ui/settings-panel.ts games/last-rune/ui/text-scale*
+  page   hud         games/last-rune/ui/hud.ts games/last-rune/ui/place* games/last-rune/ui/frame-units.ts
+  page   phone-frame games/last-rune/ui/chrome* games/last-rune/ui/phone-base.ts games/last-rune/ui/styles.ts
+
+stormwatch
+  api    client      games/last-rune/stormwatch/
+  live   hub-link    games/last-rune/stormwatch/real* games/last-rune/stormwatch/config.ts
+  page   rewards     games/last-rune/ui/stormwatch-ui* games/last-rune/content/stormwatch*
+
+release
+  tool   e2e         tests/e2e/ playwright.config.ts
+  tool   playtests   scripts/playtest/ scripts/perf/ scripts/baseline/
+  tool   desktop     scripts/desktop/ tests/desktop/
+  tool   covers      games/last-rune/cover/ scripts/cover/ public/ vite.cover.config.ts
+  job    publish     .github/ scripts/check-boundaries.mjs vite.config.ts
+
+game.boot -> game.context
+game.boot -> hall.title
+game.boot -> hall.doorways
+game.boot -> altar.workbench
+game.boot -> altar.solve
+game.boot -> story.journal
+game.boot -> story.ending
+game.boot -> outside.host-electron
+game.context -> outside.thunderclap-engine
+game.context -> game.flow
+game.context -> menus.hud
+game.context -> menus.phone-frame
+game.context -> sound.pre-render
+game.context -> fuse.caption
+game.context -> hall.cathedral
+game.flow -> game.save
+game.flow -> hall.progression
+game.flow ~> stormwatch.client "run completed"
+hall.cathedral -> hall.doorways
+hall.cathedral -> art.props
+altar.workbench -> game.flow "solved"
+altar.workbench -> puzzles.boards
+altar.workbench -> puzzles.charge-sim
+altar.workbench -> art.gems
+altar.workbench -> art.materials
+altar.circuit -> puzzles.charge-sim
+altar.strike -> puzzles.charge-sim
+altar.strike -> art.storm-bolt
+altar.strike -> fuse.lines
+altar.teaching -> menus.codex
+puzzles.solver -> puzzles.boards
+story.journal -> story.pages
+story.ending -> fuse.body
+sound.pre-render -> fuse.voice
+sound.pre-render -> sound.bank
+stormwatch.client -> stormwatch.hub-link
+stormwatch.hub-link -> outside.convex
+release.e2e -> game.boot
+release.desktop -> outside.host-electron
+release.covers -> art.materials

@@ -1,0 +1,33 @@
+# Contributing
+
+Thanks for looking. Bug reports with a small map or a public repo that shows the problem are the most useful thing. For anything larger than a fix, please open an issue first. The [vision](docs/project/vision.md) and [roadmap](docs/roadmap.md) say what fits.
+
+## Set up
+
+```sh
+pnpm install
+pnpm exec playwright install chromium
+pnpm dev                 # /editor.html redraws a map while you type
+```
+
+Node runs the TypeScript in `src` directly. `pnpm holoscape` needs `pnpm build` once, for the pages.
+
+## Check
+
+| Command | What | About |
+| --- | --- | --- |
+| `pnpm typecheck` | Types | 2 s |
+| `pnpm test` | Map, layout, history and replay | 10 s |
+| `pnpm test:visual` | Pages and pictures in a browser | 1 min |
+| `pnpm test:package` | Packs the library and uses it in an empty project | 10 s |
+
+Pictures are compared with `test/visual/snapshots`. If you changed the look on purpose, run `pnpm test:visual --update-snapshots` and look at each new picture before you commit it.
+
+## Ground rules
+
+- **Nothing moves.** Adding or removing a line never moves what is already on the map. The layout tests check it.
+- `src/atlas`, `src/layout` and `src/replay` stay free of Node and of the page.
+- Only `src/map` may start a model.
+- Examples and pictures come from public repos or are made up.
+- Few dependencies. Say in the pull request why a new one is worth it.
+- Plain words in docs, and no claim we cannot back. See [messaging](docs/project/messaging.md).

@@ -1,4 +1,5 @@
-import interUrl from './fonts/inter-latin-600-normal.woff?url';
+/** Written this way, bundlers copy the font along, and it also works without one. */
+const interUrl = new URL('./fonts/inter-latin-600-normal.woff', import.meta.url).href;
 
 /** Every look value the renderer reads. Colors are CSS hex, times are seconds. */
 export interface Theme {

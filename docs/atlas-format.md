@@ -1,6 +1,6 @@
 # Atlas format
 
-A plain text file. An agent writes it, so it stays tiny and forgiving.
+A plain text file that describes a system: its domains, their parts, and how those connect. People and agents both write it, so it is small and forgiving.
 
 ```
 accounts
@@ -23,23 +23,35 @@ pay.charge -> outside.stripe
 - No positions, colors or sizes, ever. Layout is the view's job.
 - A bad line is reported and skipped. It never blanks the picture.
 
-The film's captions use a one-line shorthand (`web: page browse  app/home/*`). That is caption styling, not syntax.
-
 ## The checker
 
-A small script checks every edit. It flags lines with no code behind them, and code that no line covers. It is also the answer to agents forgetting to update the file.
+`holoscape add` compares the map with the code. It lists lines with no code behind them, connections the code does not show, and busy files that no line covers.
 
-## Added: details the artifact leaves open
+## Details
 
-These are working defaults, to be confirmed while building the parser.
-
-| Question | Default |
+| Question | Answer |
 | --- | --- |
 | Identity | `domain.id`. Changing it is a removal plus an addition |
 | A file matches two items | The most specific path wins, and the checker reports ties |
-| Several paths on one item | Separated by spaces |
-| Several items share one file | `convex/schema.ts#players` names one symbol in it. Used by replay so far |
+| Several paths on one item | Separated by spaces. A path is relative to the root of the repo |
+| Wildcards | `*` stays within one folder. At the end of a path it takes everything below. `app/` is the same as `app/*` |
+| Several items share one file | `db/schema.ts#players` names one symbol in it. |
 | Unknown kind | Drawn as a plain block and reported, not dropped |
 | Bridge to a missing item | Reported and not drawn |
 | Comments | Lines starting with `#` |
-| Shared code | A reserved `shared` domain, exempt from normal bridges |
+| Title | A first line `# Name: what it is` names the repo in the library |
+
+## Parts that are gone
+
+A replay shows the past, and today's map does not. `retired.atlas` describes what existed and is gone, in the same format:
+
+```
+engine
+  engine runtime  packages/engine/src/*
+
+game.context -> engine.runtime
+```
+
+Those parts appear and leave in the replay. To say that a living part used to be somewhere else, name it again here with its old paths. The file lives beside the map in your library, or is passed with `--retired`.
+
+[Real maps](../examples/) of public repos are a good start for your own.

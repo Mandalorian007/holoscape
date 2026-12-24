@@ -1,6 +1,6 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import type { PlacedIsland } from '../layout/types.ts';
 import { ISLAND } from './shapes.ts';
+import type { Box, Edges } from './types.ts';
 
 const YAW = -0.2;
 const PITCH = 0.72;
@@ -11,22 +11,11 @@ const CLOSEST_ZOOM = 3;
 /** Clear pixels kept around the picture. */
 const MARGIN = 18;
 
-/** A flat place on the map, by its center. */
-export type Box = Pick<PlacedIsland, 'x' | 'y' | 'z' | 'w' | 'd'>;
-
 interface Shot {
   /** Center, along the picture's right and up. */
   x: number;
   y: number;
   distance: number;
-}
-
-export interface Edges {
-  top: number;
-  right: number;
-  bottom: number;
-  /** Something in the top left corner that notes stay clear of. The map may lie under it. */
-  corner?: { w: number; h: number };
 }
 
 /** Looks at everything from one locked angle. Only its distance and center ever change. */

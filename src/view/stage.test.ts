@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { parseAtlas } from '../atlas/parse.ts';
 import type { PlacedIsland, Scene } from '../layout/types.ts';
-import { displayName } from './names.ts';
+import { displayName } from '../atlas/names.ts';
 import { Stage, connectedTo } from './stage.ts';
 import { film } from './theme.ts';
 

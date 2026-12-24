@@ -19,7 +19,7 @@ async function open(page: Page, baseURL: string | undefined, path: string, size 
 }
 
 test('the library shows every repo, the latest first, and opens one', async ({ page, baseURL }) => {
-  await open(page, baseURL, '/library.html');
+  await open(page, baseURL, '/');
   await expect(page.locator('h2')).toHaveText(['My Shop', 'Old one']);
   await expect(page.getByText('Sells <b>things</b>')).toHaveCount(2);
   await expect(page.locator('.poster canvas')).toHaveCount(2);

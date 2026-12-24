@@ -1,5 +1,5 @@
 import type { Scene } from '../layout/types.ts';
-import { displayName } from '../view/names.ts';
+import { displayName } from '../atlas/names.ts';
 import type { ChangeKind, Replay, Span } from './types.ts';
 
 export interface ItemState {

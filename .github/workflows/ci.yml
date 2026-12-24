@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Types and unit tests
+            run: pnpm typecheck && pnpm test
+          - name: Package
+            run: pnpm test:package
+            browser: true
+          - name: Pictures
+            run: pnpm test:visual
+            browser: true
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: matrix.browser
+        run: pnpm exec playwright install --with-deps chromium
+      - run: ${{ matrix.run }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ strategy.job-index }}
+          path: test-results
+          if-no-files-found: ignore

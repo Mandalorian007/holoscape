@@ -1,0 +1,22 @@
+engine
+  engine runtime     packages/engine/src/
+  engine input       packages/engine/src/input/
+  engine render      packages/engine/src/render/ packages/engine/src/post/ packages/engine/src/fx/
+  page   overlay     packages/engine/src/ui/ games/last-rune/ui/menu-nav.ts
+  engine audio       packages/engine/src/audio/
+  db     save-slots  packages/engine/src/save/
+
+release
+  tool   engine-e2e  packages/engine/e2e/ packages/engine/harness/
+  engine electron-host packages/host-electron/
+  tool   itch        scripts/itch-sim/ scripts/lib/ scripts/package-itch.mjs
+
+menus
+  page   phone-frame games/last-rune/ui/phone-chrome.ts games/last-rune/ui/phone-styles.ts games/last-rune/ui/phone-hall-styles.ts games/last-rune/ui/device-mode.ts
+
+game.context -> engine.runtime
+game.context -> engine.overlay
+game.save -> engine.save-slots
+art.materials -> engine.render
+sound.bank -> engine.audio
+game.boot -> release.electron-host

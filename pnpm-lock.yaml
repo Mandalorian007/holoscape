@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      mediabunny:
-        specifier: 1.66.8
-        version: 1.66.8
       three:
         specifier: 0.188.0
         version: 0.188.0
@@ -27,6 +24,9 @@ importers:
       '@types/three':
         specifier: ^0.188.0
         version: 0.188.0
+      mediabunny:
+        specifier: 1.66.8
+        version: 1.66.8
       typescript:
         specifier: ^7.1.2
         version: 7.1.2

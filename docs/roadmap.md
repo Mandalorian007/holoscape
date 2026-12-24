@@ -2,28 +2,21 @@
 
 Each step has to hold up before the next one starts.
 
-| Step | What | Done when |
+| Step | What | State |
 | --- | --- | --- |
-| 1. Layout | Draw three very different systems from text alone | All three look good, and a new line moves nothing you already know |
-| 2. Replay | Play a repo's git history as a film | You can watch a real repo grow without losing your place |
-| 3. Live | Watch a real repo. The agent keeps the file, the view lights up | You catch something you would have missed in the terminal |
-| 4. Workbench | Chat, app and Holoscape side by side | You build a real feature with it open and do not want to close it |
-| Later | Show planned work as ghosts before it is built. More themes | Only after the first four hold up |
+| 1. Layout | Draw very different systems from text alone, and move nothing you already know | Works |
+| 2. Replay | Play a repo's git history as a film | Works |
+| 3. Package | A public repo, then an npm package | Repo is here, npm is next |
+| 4. Live | Watch a repo while agents and people work in it | Not started |
+| 5. Workbench | Chat, running app and map side by side | An idea |
+| Later | Planned work as ghosts before it is built. More themes | An idea |
 
-Steps 1 and 2 are built and in use on three real repos: a web app, a game and a game engine. Neither is signed off yet.
+## What live needs
 
-Not in step 1: watching a repo, agents, chat, the app preview, git history, planned ghosts.
+Watching files shows *what* changed but not *who* changed it. That takes a second signal: one git worktree per agent, or agent hooks that report edits. The view can already show activity, see [embedding](embedding.md#show-activity). What is missing is the watcher.
 
-## Added: why replay is second
+## Known gaps
 
-The artifact had it last. It moved up because:
-
-- It can be cheap. Today's atlas already maps paths to items, so walking the git log shows when each one appeared and changed, with no model involved.
-- It is the toughest test of steadiness, using real history instead of made-up edits.
-- It works on any repo that has an atlas, without wiring up an agent.
-
-Parts that were deleted long ago are not in today's atlas. Where at least a tenth of the code changes went to files that are gone, a second map, `retired.atlas`, names those parts, so they appear and leave in the replay.
-
-## Added: what "live" needs
-
-Watching files shows *what* changed but not *who* changed it. Attribution needs a second signal: one git worktree per agent, or agent hooks that report edits. Changes with neither are shown as a person's.
+- A name in the back row can be partly covered by a block in front.
+- With more than about 15 domains, colors repeat. Position and name have to carry the meaning.
+- Repos with many thousands of commits are untested.

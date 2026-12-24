@@ -126,9 +126,9 @@ test('"Show all" brings the whole picture back', async ({ page }) => {
   expect(await page.screenshot()).toEqual(whole);
 });
 
-test('the dev page redraws on typing, lists problems and fits a phone', async ({ page }) => {
+test('the editor redraws on typing, lists problems and fits a phone', async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await page.goto('/');
+  await page.goto('/editor.html');
   await page.locator('#editor').fill('shop\n  api cart\n  nonsense\n');
   await expect(page.locator('#problems li')).not.toHaveCount(0);
   await expect(page.locator('canvas')).toHaveAttribute('aria-label', /1 domains/);
