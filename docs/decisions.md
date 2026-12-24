@@ -38,6 +38,7 @@ Project manager calls. Any of them can be reversed.
 - **Names inside a domain have to be readable without zooming.** Every item is named at every zoom, and a replay can be laid out for a wide screen (`--shape`).
 - **Edited files show where they belong.** They were missing from the first version by oversight, not by choice.
 - **Height and a legend.** Height stands for the amount of code, so it is not only decoration.
+- **A replay can be saved as a video.** The browser draws it again frame by frame instead of capturing the screen, so nothing is dropped, no permission is asked and nothing is uploaded. It is always the whole film at 1080p, at the chosen speed. The legend leaves after the opening, because a viewer cannot close it. `mediabunny` writes the file and is fetched only when a video is made.
 
 ## Open: answered by using it
 

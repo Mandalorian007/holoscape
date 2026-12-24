@@ -15,8 +15,14 @@
     </header>
     <main>
       <div id="picture"></div>
-      <details id="legend"><summary>Legend</summary><div></div></details>
+      <details id="legend" class="legend"><summary>Legend</summary><div></div></details>
       <section id="details" aria-label="Details" hidden></section>
+      <section id="saving" aria-label="Video" hidden>
+        <p role="status"></p>
+        <progress max="1" aria-label="Video made so far"></progress>
+        <a>Download</a>
+        <button type="button"></button>
+      </section>
     </main>
     <footer>
       <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg></button>
@@ -24,6 +30,7 @@
         <div id="marks"></div>
         <div id="scrubber" role="slider" tabindex="0" aria-label="Position in the replay"><canvas id="chart"></canvas></div>
       </div>
+      <button id="save" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9l3.5-3.5 1.4 1.4L12 15.8 6.1 9.9l1.4-1.4L11 12zM5 18h14v2H5z" /></svg></button>
       <div id="speeds" role="group" aria-label="Speed"></div>
     </footer>
     <script type="module" src="/src/player/main.ts"></script>

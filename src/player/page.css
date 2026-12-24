@@ -74,7 +74,7 @@ main {
   position: absolute;
   inset: 0;
 }
-#legend {
+.legend {
   /* The map slants, which leaves this corner empty. */
   position: absolute;
   left: 20px;
@@ -87,16 +87,16 @@ main {
   line-height: 15px;
 }
 /* The details name the kind, and the picked domain needs the room. */
-main:has(#details:not([hidden])) #legend {
+main:has(#details:not([hidden])) .legend {
   display: none;
 }
-#legend summary {
+.legend summary {
   padding: 8px 12px;
   color: #d7e6f5;
   font-weight: 600;
   cursor: pointer;
 }
-#legend ul {
+.legend ul {
   display: grid;
   grid-template-columns: auto auto;
   gap: 0 8px;
@@ -104,21 +104,21 @@ main:has(#details:not([hidden])) #legend {
   padding: 0 12px 0 8px;
   list-style: none;
 }
-#legend li {
+.legend li {
   display: flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
-#legend b {
+.legend b {
   display: block;
   color: #fff;
 }
-#legend span,
-#legend p {
+.legend span,
+.legend p {
   color: #9db6cc;
 }
-#legend p {
+.legend p {
   margin: 4px 12px 10px;
 }
 #details {
@@ -213,9 +213,39 @@ main:has(#details:not([hidden])) #legend {
 #details .removed {
   color: #ff9d8a;
 }
+#saving {
+  position: absolute;
+  left: 20px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 40px);
+  padding: 6px 6px 6px 16px;
+  border: 1px solid #2b4763;
+  border-radius: 24px;
+  background: #0d1a2a;
+}
+#saving[hidden],
+#saving [hidden] {
+  display: none;
+}
+#saving p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#saving progress {
+  width: 120px;
+  min-width: 40px;
+  accent-color: #8fd0ff;
+}
+#saving a {
+  padding: 12px 4px;
+  color: #8fd0ff;
+}
 footer {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: end;
   gap: 20px;
   padding: 0 max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
@@ -260,6 +290,8 @@ canvas#chart {
   height: 100%;
 }
 #play,
+#save,
+#saving button,
 #speeds button {
   height: 48px;
   min-width: 48px;
@@ -270,16 +302,29 @@ canvas#chart {
   font-family: inherit;
   cursor: pointer;
 }
-#play {
+#save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#saving button {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+}
+#play,
+#save {
   display: grid;
   place-items: center;
   width: 48px;
   padding: 0;
   border-radius: 50%;
+}
+#play {
   background: #d7e6f5;
   color: #070b12;
 }
-#play svg {
+#play svg,
+#save svg {
   width: 22px;
   height: 22px;
   fill: currentColor;
@@ -310,13 +355,17 @@ canvas#chart {
   padding: 24px;
 }
 @media (max-width: 759px) {
-  #legend {
+  .legend {
     left: 8px;
     width: auto;
     max-width: calc(100% - 16px);
   }
-  #legend summary {
+  .legend summary {
     padding: 12px;
+  }
+  #saving {
+    left: 8px;
+    max-width: calc(100% - 16px);
   }
   #details {
     top: auto;
@@ -342,17 +391,25 @@ canvas#chart {
     text-wrap: wrap;
   }
   footer {
-    grid-template-columns: auto auto;
-    justify-content: space-between;
+    grid-template-columns: auto 1fr auto;
     gap: 10px;
     padding-inline: 16px;
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
   #track {
-    grid-area: 1 / 1 / 2 / 3;
+    grid-area: 1 / 1 / 2 / 4;
   }
   #marks {
     height: 40px;
+  }
+}
+@media (max-width: 359px) {
+  footer {
+    column-gap: 6px;
+    padding-inline: 12px;
+  }
+  #speeds button {
+    min-width: 44px;
   }
 }
 /* A phone on its side has no height to spare. */

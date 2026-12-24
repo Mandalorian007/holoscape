@@ -150,7 +150,7 @@ for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE, 'small
     await press(page, 'Home');
     // The step with the longest subject.
     await press(page, 'ArrowRight', 6);
-    const parts = ['#when', '#subject', '#caption', '#picture', '#marks', '#scrubber', '#play', '#speeds'];
+    const parts = ['#when', '#subject', '#caption', '#picture', '#marks', '#scrubber', '#play', '#save', '#speeds'];
     const boxes = await Promise.all(parts.map(async (part) => ({ part, ...(await page.locator(part).boundingBox())! })));
     for (const a of boxes) {
       expect(a.x, a.part).toBeGreaterThanOrEqual(0);
@@ -161,7 +161,7 @@ for (const [name, size] of Object.entries({ laptop: LAPTOP, phone: PHONE, 'small
         expect(apart, `${a.part} and ${b.part}`).toBe(true);
       }
     }
-    for (const thumb of await page.locator('#play, #speeds button').all()) {
+    for (const thumb of await page.locator('#play, #save, #speeds button').all()) {
       const { width, height } = (await thumb.boundingBox())!;
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
     }
@@ -204,6 +204,41 @@ test('the legend explains the kinds in use, and no others', async ({ page }) => 
   await expect(page.locator('#legend ul')).toBeHidden();
   await page.locator('#legend summary').click();
   await expect(page.locator('#legend ul')).toBeVisible();
+});
+
+test('the film can be saved as a video, or cancelled', async ({ page }) => {
+  await open(page);
+  await button(page, '4×').click();
+  await button(page, 'Save as video').click();
+  await expect(button(page, 'Play')).toBeVisible();
+  await expect(button(page, 'Save as video')).toBeDisabled();
+  await button(page, 'Cancel').click();
+  await expect(page.locator('#saving')).toBeHidden();
+  await expect(page.locator('canvas')).toHaveCount(2);
+
+  const download = page.waitForEvent('download', { timeout: 80_000 });
+  await button(page, 'Save as video').click();
+  expect((await download).suggestedFilename()).toMatch(/^replay\.(mp4|webm)$/);
+  const video = await page.getByRole('link', { name: 'Download' }).evaluate(async (link: HTMLAnchorElement) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = link.href;
+    await new Promise((done, fail) => Object.assign(video, { onloadeddata: done, onerror: fail }));
+    video.currentTime = video.duration - 0.5;
+    await new Promise((done) => (video.onseeked = done));
+    const canvas = new OffscreenCanvas(video.videoWidth, video.videoHeight);
+    const context = canvas.getContext('2d')!;
+    context.drawImage(video, 0, 0);
+    // The bright pixels in the part where only the map is.
+    const { data } = context.getImageData(700, 200, 900, 600);
+    const bright = data.filter((value, i) => i % 4 === 2 && value > 90).length;
+    return { width: video.videoWidth, height: video.videoHeight, duration: video.duration, bright };
+  });
+  expect(video).toMatchObject({ width: 1920, height: 1080 });
+  expect(video.duration).toBeGreaterThan(3.5);
+  expect(video.bright).toBeGreaterThan(5000);
+  await button(page, 'Close').click();
+  await expect(page.locator('#saving')).toBeHidden();
 });
 
 test('a missing replay says so', async ({ page }) => {

@@ -21,6 +21,8 @@ export interface MountOptions {
   theme?: Theme;
   /** Called with the item or island the user picked, or null when the choice is cleared. */
   onSelect?: (key: string | null) => void;
+  /** Pixels per CSS pixel. When given, time only passes by `advance`, and the size never changes. For making videos. */
+  ratio?: number;
 }
 
 export interface Update {
@@ -50,6 +52,8 @@ export interface View {
   setTheme(theme: Theme): void;
   /** Fits the element again. Called automatically when the element changes size. */
   resize(): void;
+  /** Moves on by some seconds and draws, for a view mounted with a `ratio`. Use the canvas before waiting for anything else. */
+  advance(seconds: number): Promise<{ canvas: HTMLCanvasElement; overlay: HTMLElement }>;
   dispose(): void;
 }
 
@@ -99,6 +103,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   let built = -1;
 
   function invalidate(): void {
+    if (options.ratio) return;
     request ||= requestAnimationFrame(frame);
   }
 
@@ -265,11 +270,12 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
   function resize(): void {
     const { clientWidth: w, clientHeight: h } = root;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio, 2);
+    const ratio = options.ratio ?? Math.min(devicePixelRatio, 2);
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h);
     light.pixelRatio!.value = ratio;
     camera.resize(w, h);
+    if (options.ratio) return;
     // Resizing clears the canvas, so waiting for the next frame would flicker.
     cancelAnimationFrame(request);
     request = 0;
@@ -278,7 +284,8 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
 
   const observer = new ResizeObserver(resize);
   setTheme(theme);
-  observer.observe(root);
+  if (options.ratio) resize();
+  else observer.observe(root);
 
   return {
     update(next) {
@@ -310,6 +317,16 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
     },
     setTheme,
     resize,
+    async advance(seconds) {
+      stage.step(seconds, theme, speed);
+      camera.step(seconds, theme.motion.camera);
+      draw();
+      while (labels.shaping) {
+        await labels.shaped();
+        draw();
+      }
+      return { canvas, overlay };
+    },
     dispose() {
       observer.disconnect();
       cancelAnimationFrame(request);

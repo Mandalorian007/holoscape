@@ -23,16 +23,19 @@ export class Chart {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly film: Film,
+    /** Pixels per CSS pixel. The screen's own when left out. */
+    private readonly ratio?: number,
   ) {
     this.context = canvas.getContext('2d')!;
   }
 
   resize(): void {
     const { canvas, context } = this;
+    const ratio = this.ratio ?? devicePixelRatio;
     [this.width, this.height] = [canvas.clientWidth, canvas.clientHeight];
-    canvas.width = this.width * devicePixelRatio;
-    canvas.height = this.height * devicePixelRatio;
-    context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    canvas.width = this.width * ratio;
+    canvas.height = this.height * ratio;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.font = `11px ${getComputedStyle(canvas).fontFamily}`;
     this.bars = this.measure();
     this.labels = this.months();

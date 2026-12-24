@@ -79,6 +79,9 @@ export class Labels {
   private readonly tags = new Map<string, Tag>();
   private used = new Set<string>();
   private notes: Box[] = [];
+  /** Rounds of letters being shaped, which happens away from the page. */
+  private pending = 0;
+  private waiting: (() => void)[] = [];
 
   constructor(
     private readonly camera: Camera,
@@ -88,8 +91,22 @@ export class Labels {
     this.batch.material = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
     this.batch.renderOrder = 5;
     this.batch.frustumCulled = false;
-    this.batch.addEventListener('synccomplete' as never, changed);
+    this.batch.addEventListener('syncstart' as never, () => this.pending++);
+    this.batch.addEventListener('synccomplete' as never, () => {
+      this.pending--;
+      changed();
+      for (const done of this.waiting.splice(0)) done();
+    });
     this.object = this.batch;
+  }
+
+  get shaping(): boolean {
+    return this.pending > 0;
+  }
+
+  /** Resolves when the next round of letters is ready to draw. */
+  shaped(): Promise<void> {
+    return new Promise((done) => this.waiting.push(done));
   }
 
   /** `focus` holds the lit keys. `selected` comes first when tags compete for room. */

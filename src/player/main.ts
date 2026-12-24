@@ -4,21 +4,15 @@ import { film as theme, mount } from '../view/index.ts';
 import { Chart } from './chart.ts';
 import { Details } from './details.ts';
 import { notesAt, notesDuring } from './edits.ts';
-import { filmOf, frameAt, type Mark } from './film.ts';
+import { dayOf, filmOf, frameAt, pictureOf, revealAt, type Mark } from './film.ts';
 import { drawLegend } from './legend.ts';
+import { offerVideo } from './save.ts';
+import { BUILD, NOTES, READ } from './timing.ts';
 
 const SPEEDS = [0.5, 1, 2, 4];
 /** Below this width the details lie over the bottom of the picture and the legend starts closed. */
 const NARROW = 760;
-/** Pixels kept free above the map, so that files edited in the back row have room. */
-const NOTES = 36;
-/** Things are built faster than in the still view, to keep up with the commits. */
-const BUILD = 1.4;
-/** Seconds that words stay up, however fast the film runs. */
-const READ = { subject: 0.9, caption: 4, later: 2.5 };
 const THUMB = 44;
-/** Seconds the camera takes to back away from the first island to all that arrive with it. */
-const OPENING = 5;
 const ICONS = {
   play: 'M7 4v16l13-8z',
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
@@ -68,16 +62,11 @@ function start(replay: Replay): void {
     if (jump) opening = time <= film.opening;
     const home = picked && (replay.scene.items.find((i) => i.key === picked)?.island ?? picked);
     const near = state?.scene.islands.find((i) => i.id === home);
-    const frame = near ? [near] : frameAt(film, step, opening ? Math.max(0, time - film.opening) / OPENING : 1);
+    const frame = near ? [near] : frameAt(film, step, opening ? revealAt(film, time) : 1);
     const over = time >= seconds;
     if (step !== shown.step || frame.length !== shown.framed || over !== shown.over || picked !== shown.picked) {
       if (state?.step !== step) state = stateAt(replay, step);
-      const { scene, items } = state;
-      // Squared, so what is being worked on now stands out from what was. The film ends at rest.
-      const activity = new Map(over ? [] : [...items].map(([key, { heat }]) => [key, heat ** 2]));
-      // By square root, so that small parts still differ from each other.
-      const sizes = new Map([...items].map(([key, { lines }]) => [key, Math.sqrt(Math.max(0, lines) / film.largest)]));
-      view.update({ atlas: replay.atlas, scene, activity, sizes, frame, jump, speed: BUILD * speed });
+      view.update({ ...pictureOf(film, state, over), frame, jump, speed: BUILD * speed });
     }
     // Playback can pass several steps in one frame. None of their announcements is lost.
     if (jump || step !== shown.step) announce(jump ? step : shown.step + 1, step, jump);
@@ -125,8 +114,7 @@ function start(replay: Replay): void {
 
   function tell(step: number, jump: boolean): void {
     const { date: iso, subject: words } = steps[Math.max(0, step)]!;
-    const [y, m, d] = iso.slice(0, 10).split('-').map(Number) as [number, number, number];
-    const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const day = dayOf(iso);
     if (date.textContent !== day) date.textContent = day;
     const now = performance.now();
     if (subject.textContent !== words && (jump || !playing || now >= subjectUntil)) {
@@ -262,6 +250,15 @@ function start(replay: Replay): void {
   const key = find<HTMLDetailsElement>('#legend');
   drawLegend(find('#legend div'), replay);
   key.open = innerWidth >= NARROW && innerHeight >= 600;
+
+  offerVideo(film, {
+    button: find('#save'),
+    panel: find('#saving'),
+    legend: key,
+    title: title ?? '',
+    speed: () => speed,
+    onStart: () => play(false),
+  });
 
   const covering = new ResizeObserver(cover);
   for (const part of [picture, key]) covering.observe(part);

@@ -1,7 +1,11 @@
-import { captionAt, pace, type Pace, type Replay } from '../replay/index.ts';
-import type { Box } from '../view/index.ts';
+import { captionAt, pace, type Pace, type Replay, type ReplayState } from '../replay/index.ts';
+import type { Box, Update } from '../view/index.ts';
 
 const LONGEST = 80;
+/** Seconds the camera takes to back away from the first island to all that arrive with it. */
+const OPENING = 5;
+/** Seconds a video stays on the finished map. */
+const REST = 3;
 const DAY = 24 * 3600 * 1000;
 /** A pause in the work this long is worth pointing out. */
 const QUIET = 21 * DAY;
@@ -62,6 +66,30 @@ export function filmOf(replay: Replay): Film {
     opening: timing.starts[birth(first)] ?? 0,
     first: replay.scene.islands.find(({ id }) => id === first),
   };
+}
+
+/** How long a video of the film lasts, in seconds. */
+export const lengthOf = ({ pace }: Film, speed: number): number => pace.seconds / speed + REST;
+
+/** How far the opening is, 0 to 1. */
+export const revealAt = ({ opening }: Film, time: number): number => Math.min(1, Math.max(0, time - opening) / OPENING);
+
+/** What the view shows of a state. `over` is the end of the film, which is at rest. */
+export function pictureOf({ replay, largest }: Film, { scene, items }: ReplayState, over: boolean): Update {
+  return {
+    atlas: replay.atlas,
+    scene,
+    // Squared, so what is being worked on now stands out from what was.
+    activity: new Map(over ? [] : [...items].map(([key, { heat }]) => [key, heat ** 2])),
+    // By square root, so that small parts still differ from each other.
+    sizes: new Map([...items].map(([key, { lines }]) => [key, Math.sqrt(Math.max(0, lines) / largest)])),
+  };
+}
+
+/** `2026-01-05` becomes `Jan 5, 2026`. */
+export function dayOf(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function lasting(ms: number): string {

@@ -3,6 +3,7 @@ import type { Replay, ReplayState } from '../replay/index.ts';
 import { displayName } from '../view/names.ts';
 import { KINDS } from './legend.ts';
 import { editsOf } from './edits.ts';
+import { dayOf } from './film.ts';
 
 /** Edits listed at once. */
 const MOST = 40;
@@ -12,11 +13,6 @@ const make = (tag: string, className: string, text = ''): HTMLElement => {
   element.className = className;
   element.textContent = text;
   return element;
-};
-
-const day = (iso: string) => {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 };
 
 /** What the picked domain or item is, and which of its files were edited up to the step on show. */
@@ -54,7 +50,7 @@ export class Details {
     for (const { step, item: of, files } of edits.slice(0, MOST)) {
       const { date, subject } = this.replay.steps[step]!;
       const entry = make('li', step === state.step ? 'now' : '');
-      entry.append(make('div', 'when', domain ? `${day(date)} · ${part(of)}` : day(date)), make('div', 'why', subject));
+      entry.append(make('div', 'when', domain ? `${dayOf(date)} · ${part(of)}` : dayOf(date)), make('div', 'why', subject));
       for (const [path, added, removed] of files.slice(0, 5)) {
         const row = make('div', 'file');
         const name = make('span', 'path');
