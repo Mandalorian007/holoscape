@@ -2,6 +2,11 @@
 
 Before 1.0, a change that breaks callers raises the middle number.
 
+## 0.1.1
+
+- The licenses of the bundled code open as text in the browser, at `/licenses.txt`.
+- Releases are now published by GitHub Actions, with a signed record of the commit they were built from.
+
 ## 0.1.0
 
 The first release on npm.
