@@ -21,7 +21,7 @@ Node runs the TypeScript in `src` directly. `pnpm holoscape` needs `pnpm build` 
 | `pnpm test:visual` | Pages and pictures in a browser | 1 min |
 | `pnpm test:package` | Packs the library and uses it in an empty project | 10 s |
 
-Pictures are compared with `test/visual/snapshots`. If you changed the look on purpose, run `pnpm test:visual --update-snapshots` and look at each new picture before you commit it.
+Pictures are compared with `test/visual/snapshots`. If you changed the look on purpose, run `pnpm test:visual --update-snapshots` and look at each new picture before you commit it. macOS and Linux have a set each, since name tags use the system's font. CI checks the Linux set. If you work on a Mac, take the Linux pictures from the `results` download of the failed CI run: each `<name>-actual.png` replaces `linux/<name>.png`.
 
 ## Ground rules
 
