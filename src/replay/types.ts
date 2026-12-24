@@ -88,6 +88,11 @@ export interface About {
   to: string;
   steps: number;
   domains: number;
-  /** Its map grew with the work, so live work that is new gets a domain of its own as well. */
-  grows?: true;
+  /** Set when its map grows with the work. */
+  grows?: {
+    /** Claude model that names and groups it. Without one, it goes by folders alone. */
+    model?: string;
+    /** When the map is worth another look if nothing is committed before, ISO 8601. */
+    next?: string;
+  };
 }

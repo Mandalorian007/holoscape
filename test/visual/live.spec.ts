@@ -11,6 +11,8 @@ function madeUpLive(cooled = 0): Live {
   const lane = (id: string, files: RawLane['files']): RawLane => ({ id, name: id, head: { hash: 'abc', subject: 'Sell <b id="injected">things</b>', at: now - 7_200_000 }, files, read: () => undefined });
   return assembleLive({
     now: now + cooled,
+    main: { branch: 'main', hash: 'abc', at: now - 7_200_000 },
+    places: { id: 'start', wide: madeUpReplay().lock, tall: madeUpReplay().lock },
     atlas: ATLAS,
     files: new Map([['app/cart/page.tsx', 90], ['db/orders.ts', 40], ['pay/route.ts', 60]]),
     read: () => undefined,
@@ -27,11 +29,10 @@ function madeUpLive(cooled = 0): Live {
 
 async function open(page: Page, baseURL: string | undefined, live = madeUpLive(), size = { width: 1440, height: 900 }) {
   await watch({ page, baseURL });
-  const { lock } = madeUpReplay();
   const say = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   await page.route('**/live/**', (route) =>
     route.request().resourceType() === 'eventsource'
-      ? route.fulfill({ contentType: 'text/event-stream', body: `retry: 100000\n\n${say('hello', { title: 'My Shop', locks: { wide: lock, tall: lock } })}${say('live', live)}` })
+      ? route.fulfill({ contentType: 'text/event-stream', body: `retry: 100000\n\n${say('hello', { title: 'My Shop'})}${say('live', live)}` })
       : route.fallback(),
   );
   await page.setViewportSize(size);

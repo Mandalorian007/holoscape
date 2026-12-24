@@ -27,11 +27,11 @@ export const foldersOf = (path: string): string[] => path.split('/').slice(0, -1
 const lastOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const nameOf = (text: string) => text.replace(/\.\w+$/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'new';
 
-/** The name a domain gets from the folder that starts it. Nothing for a file at the top. */
-export function domainFor(path: string): string | undefined {
-  const folder = foldersOf(path).find((f) => !PLAIN.has(lastOf(f)));
-  return folder && nameOf(lastOf(folder));
-}
+/** Whether a file lies in no folder that says what it is about. */
+const lone = (path: string) => foldersOf(path).every((f) => PLAIN.has(lastOf(f)));
+
+/** Whether much of the code lies in no folder that says anything. Then its files are all there is to go by. */
+export const flat = (code: string[]): boolean => code.filter(lone).length * 3 > code.length;
 
 /** A first guess at what a part is, from its path. */
 export function kindOf(path: string): Kind {
@@ -53,9 +53,10 @@ export const rulesFor = (map: Ground[]): Rule[] =>
 
 /**
  * Gives new code a place by its folder, and changes nothing that is there. A new folder joins the domain that most
- * of its surroundings belong to, or else starts one of its own. Returns whether anything was added.
+ * of its surroundings belong to, or else starts one of its own. In a project without folders, `start` names its first
+ * domain, and each file is a part. Returns whether anything was added.
  */
-export function settle(map: Ground[], homeless: string[], mapped: ReadonlyMap<string, string>): boolean {
+export function settle(map: Ground[], homeless: string[], mapped: ReadonlyMap<string, string>, start?: string): boolean {
   let added = false;
   const around = new Map<string, Map<string, number>>();
   const note = (path: string, domain: string) => {
@@ -70,8 +71,15 @@ export function settle(map: Ground[], homeless: string[], mapped: ReadonlyMap<st
     if (ownerOf(rulesFor(map), path)) continue;
     const folders = foldersOf(path);
     const telling = folders.filter((f) => !PLAIN.has(lastOf(f)));
-    // A lone file at the top is an entry point or a setting. It says nothing by itself.
-    if (!telling.length) continue;
+    if (!telling.length) {
+      // An entry point or a setting. It says nothing by itself, unless there is nothing else.
+      if (start === undefined) continue;
+      const domain = homeFor(map, folders.at(-1), around, nameOf(start));
+      addTo(domain, nameOf(lastOf(path).replace(/[._](test|spec)(?=\.\w+$)/, '')), kindOf(lastOf(path)), path);
+      note(path, domain.id);
+      added = true;
+      continue;
+    }
     const near = (folder: string): string | undefined => {
       if (PLAIN.has(lastOf(folder))) return undefined;
       const counts = [...(around.get(folder) ?? [])].sort((a, b) => b[1] - a[1]);
@@ -92,16 +100,30 @@ export function settle(map: Ground[], homeless: string[], mapped: ReadonlyMap<st
     if (domain.parts.length >= MOST_PARTS && !domain.parts.some((p) => p.paths.includes(`${folder}/*`))) folder = telling[0]!;
     const rule = `${folder}/*`;
     const last = nameOf(lastOf(folder));
-    const id = last === domain.id ? 'core' : last;
-    const same = domain.parts.find((p) => p.id === id);
-    if (same) {
-      if (!same.paths.includes(rule)) same.paths.push(rule);
-    } else if (domain.parts.length >= MOST_PARTS) domain.parts.at(-1)!.paths.push(rule);
-    else domain.parts.push({ id, kind: kindOf(`${folder}/`), paths: [rule], fresh: true });
+    addTo(domain, last === domain.id ? 'core' : last, kindOf(`${folder}/`), rule);
     note(path, domain.id);
     added = true;
   }
   return added;
+}
+
+/** Gives a domain one more path, on a part of its own while there is room. */
+function addTo(domain: Ground, id: string, kind: Kind, path: string): void {
+  const same = domain.parts.find((p) => p.id === id);
+  if (same) {
+    if (!same.paths.includes(path)) same.paths.push(path);
+  } else if (domain.parts.length >= MOST_PARTS) domain.parts.at(-1)!.paths.push(path);
+  else domain.parts.push({ id, kind, paths: [path], fresh: true });
+}
+
+/** The domain most files around a lone one belong to, or the largest, or a first one. */
+function homeFor(map: Ground[], folder: string | undefined, around: ReadonlyMap<string, ReadonlyMap<string, number>>, start: string): Ground {
+  const [most] = [...((folder && around.get(folder)) || [])].sort((a, b) => b[1] - a[1]);
+  const domain = map.find((d) => d.id === most?.[0]) ?? map.find((d) => d.id === start) ?? map.toSorted((a, b) => b.parts.length - a.parts.length)[0];
+  if (domain) return domain;
+  const first: Ground = { id: start, parts: [] };
+  map.push(first);
+  return first;
 }
 
 /** Files that move keep their part: the part's paths learn the new folder. */

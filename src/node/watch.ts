@@ -3,20 +3,28 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { LOCK_FILE, mainBranch } from '../history/history.ts';
 import { assembleLive, type RawLane } from '../live/assemble.ts';
-import type { Live } from '../live/types.ts';
+import type { Live, Places } from '../live/types.ts';
 
 /** The map a repo keeps for itself, at its root. */
 export const REPO_MAP = 'holoscape.atlas';
 
 export interface WatchOptions {
-  /** Map file to use when the repo has no `holoscape.atlas` of its own. */
-  map?: string;
-  /** Gives work that is near no domain one of its own, instead of showing it as unmapped. */
-  grow?: boolean;
+  /**
+   * Map to use when the repo has no `holoscape.atlas` of its own: a file someone wrote, or what gives a map whenever
+   * it is asked. Without any, folders name the map.
+   */
+  map?: string | (() => WatchedMap);
   /** Hears of every difference, and of the state at the start. */
   onChange: (live: Live) => void;
   /** Hears of trouble, such as a repo that is gone. Watching goes on. */
   onError?: (error: Error) => void;
+}
+
+export interface WatchedMap {
+  atlas: string;
+  /** Whether the map grows by itself, so that new work gets a place of its own. */
+  grows: boolean;
+  places?: Places;
 }
 
 export interface Watcher {
@@ -147,6 +155,8 @@ function linesIn(text: string | undefined): number {
 interface Base {
   oid: string;
   branch: string;
+  /** When its last commit was made. */
+  at: number;
   files: Map<string, number>;
   atlas?: string;
   read: (path: string) => string | undefined;
@@ -156,17 +166,19 @@ interface Base {
 async function baseOf(repo: string, branch: string, oid: string): Promise<Base> {
   const empty = (await git(repo, ['hash-object', '-t', 'tree', '--stdin'], '')).trim();
   const out = await git(repo, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--raw', '--numstat', '-z', empty, oid]);
+  const at = Number(await git(repo, ['log', '-1', '--format=%ct', oid])) * 1000;
   const files = new Map(readDifferences(out).map((f) => [f.path, f.added]));
   const texts = new Map<string, string | undefined>();
   const atlas = files.has(REPO_MAP) ? await git(repo, ['show', `${oid}:${REPO_MAP}`]) : undefined;
-  return { oid, branch, files, texts, read: (path) => texts.get(path), ...(atlas !== undefined && { atlas }) };
+  return { oid, branch, at, files, texts, read: (path) => texts.get(path), ...(atlas !== undefined && { atlas }) };
 }
 
 /**
  * Follows the work in a repo and all its worktrees: what is uncommitted, and what is committed but not on the
  * main branch. Everything comes from git and the files themselves. The repo is only read.
  */
-export function watchRepo(repo: string, { map, grow = false, onChange, onError = () => {} }: WatchOptions): Watcher {
+export function watchRepo(repo: string, { map, onChange, onError = () => {} }: WatchOptions): Watcher {
+  const name = basename(repo);
   let latest: Live | undefined;
   let said = '';
   let trouble = '';
@@ -257,15 +269,16 @@ export function watchRepo(repo: string, { map, grow = false, onChange, onError =
     if (problems.length === named.length) throw problems[0]!;
     const present = lanes.filter(Boolean);
 
-    const atlas = base.atlas ?? present.find((l) => l.atlas !== undefined)?.atlas ?? (map === undefined ? undefined : readFileSync(map, 'utf8'));
-    if (atlas === undefined) throw new Error(`There is no map yet. Put one at ${REPO_MAP} in the repo, or draft one with: holoscape add`);
+    const own = base.atlas ?? present.find((l) => l.atlas !== undefined)?.atlas;
+    const given = typeof map === 'function' ? map() : map === undefined ? { atlas: '', grows: true } : { atlas: readFileSync(map, 'utf8'), grows: false };
+    const { atlas, grows } = own === undefined ? given : { atlas: own, grows: false };
     // Files that hold several parts are the only ones whose text matters.
     const shared = [...new Set([atlas, ...present.map((l) => l.atlas ?? '')].flatMap((text) => [...text.matchAll(/(\S+)#\w/g)].map((m) => m[1]!)))];
     for (const path of shared) {
       if (base.files.has(path) && !base.texts.has(path) && !secret(path)) base.texts.set(path, await git(repo, ['show', `${base.oid}:${path}`]));
     }
 
-    const live = assembleLive({ now: Date.now(), atlas, files: base.files, read: base.read, lanes: present, grow });
+    const live = assembleLive({ now: Date.now(), atlas, files: base.files, read: base.read, lanes: present, main: { branch, hash: base.oid, at: base.at }, ...(given.places && { places: given.places }), ...(grows && { grows: name }) });
     if (closed) return;
     latest = live;
     trouble = '';

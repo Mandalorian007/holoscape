@@ -1,4 +1,7 @@
 import { expect, test } from 'vitest';
+import { carry } from '../grow/film.ts';
+import { layout } from '../layout/index.ts';
+import type { Scene } from '../layout/types.ts';
 import { assembleLive, type Raw, type RawLane } from './assemble.ts';
 import { livePictures } from './picture.ts';
 
@@ -10,6 +13,7 @@ const lane = (id: string, files: RawLane['files'], more: Partial<RawLane> = {}):
 });
 const raw = (lanes: RawLane[], atlas = ATLAS): Raw => ({
   now: 1000,
+  main: { branch: 'main', hash: 'abc', at: 0 },
   atlas,
   files: new Map([['app/cart/page.tsx', 10], ['app/cart/list.tsx', 5], ['db/schema.ts', 6], ['pay/charge/route.ts', 8]]),
   read: (path) => (path === 'db/schema.ts' ? SCHEMA : undefined),
@@ -71,4 +75,36 @@ test('the glow cools down to a rest that tells uncommitted work from committed',
   expect(glow(1e9).get('shop.cart')).toBeLessThan(glow(1e7).get('shop.cart')!);
   expect(glow(1000, 'b').size).toBe(0);
   expect(picture(live).notes.map((n) => [n.item, n.file, n.by])).toEqual([['shop.cart', 'cart/page.tsx', undefined]]);
+});
+
+test('on a map that grows by itself, new work gets the name and place it keeps', () => {
+  const work = [
+    file('src/mail/send.ts', { status: 'A' }),
+    file('src/mail/tests/send.test.ts', { status: 'A' }),
+    file('index.ts', { status: 'A' }),
+    file('elsewhere/list.tsx', { status: 'R', from: 'app/cart/list.tsx' }),
+  ];
+  const live = assembleLive({ ...raw([lane('a', work)]), grows: 'shop' });
+  expect(live.loose).toEqual({ 'mail.core': 'src/mail/*' });
+  expect(live.lanes[0]!.files.map((f) => [f.path, f.items[0]])).toEqual(expect.arrayContaining([['index.ts', undefined], ['elsewhere/list.tsx', 'shop.cart']]));
+  // Landed on the main branch a moment ago, and the map was not brought up to date yet.
+  const landed = assembleLive({ ...raw([]), files: new Map([...raw([]).files, ['src/mail/send.ts', 4]]), grows: 'shop' });
+  expect(landed.loose).toEqual({});
+  expect(landed.lines['mail.core']).toBe(4);
+});
+
+test('places hold until the map is put in order, and then the parts are told by their old names', () => {
+  const base = raw([]);
+  const first = assembleLive(base);
+  const { lock } = layout(first.atlas);
+  const picture = livePictures({ shape: 2 });
+  expect(picture({ ...first, places: { id: 'a', wide: lock, tall: lock } }).update.renamed).toBeUndefined();
+  const named = assembleLive({ ...base, atlas: ATLAS.replaceAll('pay', 'bank').replace('bank/charge/*', 'pay/charge/*') });
+  const renamed = { bank: 'pay', 'bank.charge': 'pay.charge', shop: 'shop' };
+  const places = { id: 'b', before: 'a', renamed, wide: carry(lock, renamed), tall: carry(lock, renamed) };
+  const next = picture({ ...named, places }).update;
+  expect(next.renamed).toEqual(renamed);
+  const at = (scene: Scene, id: string) => scene.islands.find((i) => i.id === id);
+  expect(at(next.scene, 'bank')).toMatchObject({ x: at(layout(first.atlas).scene, 'pay')!.x, z: at(layout(first.atlas).scene, 'pay')!.z });
+  expect(picture({ ...named, places }).update.renamed).toBeUndefined();
 });
