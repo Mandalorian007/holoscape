@@ -68,7 +68,7 @@ describe('lives', () => {
       [['shop.cart', 'changed', 1, 0]],
       [['fax.sender', 'gone', 0, 5]],
     ]);
-    expect(replay.steps.map((_, i) => captionAt(replay, i))).toEqual(['Shop appears with Cart', 'Fax appears with Sender', undefined, 'Fax is gone']);
+    expect(replay.steps.map((_, i) => captionAt(replay, i))).toEqual(['New domain: Shop, with Cart', 'New domain: Fax, with Sender', undefined, 'Gone: Fax']);
     expect(replay.steps.map((_, i) => activityAt(replay, i))).toEqual(['New: Cart', 'New: Orders and Sender', 'Shop, Cart +1 −0', 'Gone: Sender']);
   });
 
@@ -94,15 +94,15 @@ describe('lives', () => {
     expect(replay.bridges['shop.cart->shop.orders']).toEqual({ spans: [[0, 1], [2]], proof: { kind: 'import', file: 'app/cart.ts' } });
   });
 
-  test('a domain that comes back is said to return', () => {
+  test('a domain that comes back is said to be back', () => {
     const r = repo();
     r.commit('all', { 'app/cart.ts': lines(1), 'api/orders.ts': lines(2), 'mail/send.ts': lines(3) });
     r.commit('drop', { 'mail/send.ts': null });
     r.commit('back', { 'mail/send.ts': lines(3) });
     const { replay } = r.build(`${SHOP}\nmail\n  job  sender  mail/*`);
     expect(replay.islands['mail']!.spans).toEqual([[0, 1], [2]]);
-    expect(captionAt(replay, 1)).toBe('Mail is gone');
-    expect(captionAt(replay, 2)).toBe('Mail returns');
+    expect(captionAt(replay, 1)).toBe('Gone: Mail');
+    expect(captionAt(replay, 2)).toBe('Back: Mail');
   });
 
   test('a merge is one step holding what its branch did', () => {

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b12" />
+    <title>Replay</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <div id="when"><time></time><span id="later" class="off"></span></div>
+      <div id="subject"></div>
+      <p id="caption" class="off" aria-live="polite"></p>
+    </header>
+    <main id="picture"></main>
+    <footer>
+      <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg></button>
+      <div id="track">
+        <div id="marks"></div>
+        <div id="scrubber" role="slider" tabindex="0" aria-label="Position in the replay"><canvas id="chart"></canvas></div>
+      </div>
+      <div id="speeds" role="group" aria-label="Speed"></div>
+    </footer>
+    <script type="module" src="/src/player/main.ts"></script>
+  </body>
+</html>

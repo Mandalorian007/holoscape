@@ -92,13 +92,13 @@ export function captionAt(replay: Replay, step: number): string | undefined {
   const { born, gone } = domainsMoving(replay, step);
   const back = born.filter(({ spans }) => spans[0]![0] < step);
   const fresh = born.filter((d) => !back.includes(d));
-  const say = (domains: { id: string }[], one: string, many: string) =>
-    domains.length ? [`${list(domains.map((d) => displayName(d.id)), 9)} ${domains.length > 1 ? many : one}`] : [];
+  const say = (domains: { id: string }[], what: string) =>
+    domains.length ? [`${what}: ${list(domains.map((d) => displayName(d.id)), 9)}`] : [];
   // With one arrival there is room to say what came with it.
   const only = fresh.length === 1 && !back.length && !gone.length ? fresh[0]!.id : undefined;
   const parts = (replay.steps[step]?.changes ?? []).filter(([key, kind]) => kind === 'born' && key.split('.')[0] === only);
-  const start = say(fresh, 'appears', 'appear').map((s) => (parts.length ? `${s} with ${list(parts.map(([key]) => itemName(key)))}` : s));
-  return [...start, ...say(back, 'returns', 'return'), ...say(gone, 'is gone', 'are gone')].join('. ') || undefined;
+  const start = say(fresh, fresh.length > 1 ? 'New domains' : 'New domain').map((s) => (parts.length ? `${s}, with ${list(parts.map(([key]) => itemName(key)))}` : s));
+  return [...start, ...say(back, 'Back'), ...say(gone, 'Gone')].join('. ') || undefined;
 }
 
 const itemName = (key: string) => displayName(key.slice(key.indexOf('.') + 1));

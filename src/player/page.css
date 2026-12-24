@@ -1,0 +1,217 @@
+* {
+  box-sizing: border-box;
+}
+html {
+  background: #070b12;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  background: #070b12;
+  color: #d7e6f5;
+  font: 14px/20px -apple-system, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+header {
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 24px;
+  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
+}
+#when {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+time {
+  color: #fff;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+#later {
+  color: #ffc46b;
+  font-weight: 500;
+}
+#subject {
+  grid-row: 2;
+  min-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #9db6cc;
+}
+#caption {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  margin: 0;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 26px;
+  text-align: right;
+  text-wrap: balance;
+}
+#later,
+#caption {
+  transition: opacity 0.3s;
+}
+.off {
+  opacity: 0;
+}
+#picture {
+  min-width: 0;
+  min-height: 0;
+}
+footer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 20px;
+  padding: 0 max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+#track {
+  position: relative;
+}
+#marks {
+  position: relative;
+  height: 30px;
+}
+#marks button {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 0 7px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+#marks i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+#scrubber {
+  height: 62px;
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+canvas#chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#play,
+#speeds button {
+  height: 48px;
+  min-width: 48px;
+  border: 1px solid #2b4763;
+  background: #0d1a2a;
+  color: #d7e6f5;
+  font: 500 14px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+#play {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: #d7e6f5;
+  color: #070b12;
+}
+#play svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+#speeds {
+  display: flex;
+}
+#speeds button + button {
+  border-left: 0;
+}
+#speeds button:first-child {
+  border-radius: 24px 0 0 24px;
+}
+#speeds button:last-child {
+  border-radius: 0 24px 24px 0;
+}
+#speeds [aria-pressed='true'] {
+  background: #23415f;
+  color: #fff;
+}
+:focus-visible {
+  outline: 2px solid #8fd0ff;
+  outline-offset: 2px;
+}
+#trouble {
+  grid-row: 2;
+  place-self: center;
+  padding: 24px;
+}
+@media (max-width: 760px) {
+  header {
+    grid-template: auto auto auto / minmax(0, 1fr);
+    padding-inline: 16px;
+    padding-bottom: 4px;
+  }
+  /* Two lines are always kept free, so the picture never jumps. */
+  #caption {
+    grid-area: 3 / 1;
+    align-self: start;
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 22px;
+    text-align: left;
+    text-wrap: wrap;
+  }
+  footer {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    gap: 10px;
+    padding-inline: 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  #track {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  #marks {
+    height: 40px;
+  }
+}
+/* A phone on its side has no height to spare. */
+@media (max-height: 480px) {
+  header {
+    padding-top: 6px;
+    padding-bottom: 0;
+  }
+  time {
+    font-size: 20px;
+    line-height: 24px;
+  }
+  #when {
+    min-height: 24px;
+  }
+  #marks {
+    height: 24px;
+  }
+  #scrubber {
+    height: 44px;
+  }
+}
