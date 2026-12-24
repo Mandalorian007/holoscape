@@ -4,7 +4,7 @@
 
 Holoscape turns a git repo into a map: an island for each domain, a block for each part, bridges where they connect. Replay the history on it, and watch the work going on right now, committed or not.
 
-![A month of work on a game, replayed in 23 seconds: islands appear, bridges connect them, and tags show the files being edited](docs/images/replay.gif)
+![A month of work on a game, replayed in 23 seconds: islands appear, bridges connect them, and tags show the files being edited](https://raw.githubusercontent.com/Mandalorian007/holoscape/main/docs/images/replay.gif)
 
 *379 steps of [The Last Rune](https://github.com/Mandalorian007/last-rune), a puzzle game with public code.*
 
@@ -21,27 +21,20 @@ More on [these jobs, and when to use something else](docs/jobs.md).
 
 ## Try it
 
-You need Node 22 or later, [pnpm](https://pnpm.io) and git. Holoscape is not on npm yet, so run it from a clone:
+You need Node 22 or later and git. In a repo of yours:
 
 ```sh
-git clone https://github.com/Mandalorian007/holoscape.git
-cd holoscape
-pnpm install
-pnpm build
-
-# This repo first. It comes with a map, so no AI is involved.
-pnpm holoscape add .
-pnpm holoscape open          # http://127.0.0.1:4620
+npx holoscape add . --no-ai    # Folders name the map. Nothing is sent anywhere
+npx holoscape open             # http://127.0.0.1:4620
 ```
 
-Then your own:
+For names an owner would use, let Claude do it:
 
 ```sh
-pnpm holoscape add ../your-repo            # Claude names the map
-pnpm holoscape add ../your-repo --no-ai    # Or: folders name it, and nothing is sent anywhere
+npx holoscape add . --model=opus
 ```
 
-The first uses your own [Claude Code](https://code.claude.com/docs) to give domains and parts their names. It is sent **file names, line counts, commit subjects and the README, and no code**. [What goes where](docs/privacy.md).
+This uses your own [Claude Code](https://code.claude.com/docs) to give domains and parts their names. It is sent **file names, line counts, commit subjects and the README, and no code**. [What goes where](docs/privacy.md).
 
 Your repo is only ever read.
 
@@ -64,14 +57,14 @@ It holds names, paths and connections, and no positions or colors. [The whole fo
 
 ## History and live, on one map
 
-![The present of a repo: three worktrees at work, with made-up edits](docs/images/live.jpg)
+![The present of a repo: three worktrees at work, with made-up edits](https://raw.githubusercontent.com/Mandalorian007/holoscape/main/docs/images/live.jpg)
 
 A timeline runs from the first commit to **now**. Each end has its switch, so you can look at the past, the present, or both.
 
 - **History.** Play, scrub and click through it. Each step shows the files it edited and where they belong.
 - **Live.** Uncommitted edits light up within a second or two, in every git worktree at once. There are no agent hooks: it reads git, so any agent or person shows up. [More about live](docs/live.md).
 
-![A replay in the middle of its history, with a timeline of all changes](docs/images/player.jpg)
+![A replay in the middle of its history, with a timeline of all changes](https://raw.githubusercontent.com/Mandalorian007/holoscape/main/docs/images/player.jpg)
 
 And also:
 

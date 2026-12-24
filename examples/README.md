@@ -12,10 +12,10 @@ To watch one, from the root of this repo:
 
 ```sh
 git clone https://github.com/Mandalorian007/last-rune.git ../last-rune
-pnpm holoscape add ../last-rune --map=examples/last-rune/map.atlas --retired=examples/last-rune/retired.atlas
-pnpm holoscape open
+holoscape add ../last-rune --map=examples/last-rune/map.atlas --retired=examples/last-rune/retired.atlas
+holoscape open
 ```
 
-No model is used. To see the map that grows by itself instead, leave out `--map` and `--retired`, under another name: `pnpm holoscape add ../last-rune --name=last-rune-grown`. The repos move on, so `add` may report lines that no longer fit.
+No model is used. To see the map that grows by itself instead, leave out `--map` and `--retired`, under another name: `holoscape add ../last-rune --name=last-rune-grown`. The repos move on, so `add` may report lines that no longer fit.
 
 The maps in [`atlases/`](../atlases) are made up. The layout tests use them, and `pnpm dev` opens them in an editor at `/editor.html` that redraws while you type.

@@ -2,21 +2,21 @@
 
 ## Install
 
-You need Node 22 or later, [pnpm](https://pnpm.io) and git.
+You need Node 22 or later and git.
 
 ```sh
-git clone https://github.com/Mandalorian007/holoscape.git
-cd holoscape
-pnpm install
-pnpm build
+npm install -g holoscape
 ```
 
-From here on, `holoscape` stands for `pnpm holoscape`, run in that folder.
+Or install nothing, and write `npx holoscape` wherever these pages say `holoscape`.
 
 ## See one that is ready
 
+Holoscape's own repo comes with a map, so this needs no AI:
+
 ```sh
-holoscape add .
+git clone https://github.com/Mandalorian007/holoscape.git
+holoscape add holoscape
 holoscape open
 ```
 
@@ -67,7 +67,7 @@ If a name is wrong, or has to be exactly so, see [the map](map.md#when-a-name-is
 | "The library already has a …" | Two repos have the same folder name. Give one another name with `--name` |
 | "The map goes by folders from step … on" | Claude could not be reached or a limit was hit. Run the same command later: it goes on from there |
 | "Claude Code could not be started" | Install it and sign in, or use `--no-ai` |
-| "The pages are not built yet" | Run `pnpm build` |
+| "The pages are not built yet" | You run it from a clone: run `pnpm build` there |
 | "This repo cannot be watched" | The repo is not where it was when you added it. Add it again from its new place, with the same `--name` |
 | No Live switch | Same reason: the repo has moved or is gone. Its history still plays |
 | A part has the name of a folder | It is new. It gets a proper name [when the work is quiet](map.md#when-it-is-put-in-order) |

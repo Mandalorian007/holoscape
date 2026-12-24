@@ -1,6 +1,6 @@
 # Command line
 
-From a clone, run these as `pnpm holoscape …` after `pnpm build`.
+Install it with `npm install -g holoscape`, or put `npx` in front. In a clone, it is `pnpm holoscape …` after `pnpm build`.
 
 ## `holoscape add <repo>`
 

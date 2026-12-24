@@ -1,0 +1,51 @@
+# Publishes to npm when a version tag is pushed. npm trusts this file (trusted publishing), so there is no token.
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  id-token: write
+  contents: write # for the GitHub release
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@^11.5.1
+      - name: The tag, the version and the changelog agree
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::$GITHUB_REF_NAME is not v$version"; exit 1; }
+          awk -v head="## $version" '$0 == head { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md says nothing about $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm typecheck && pnpm test && pnpm test:package
+      - name: Publish, unless this version is there already
+        run: |
+          if [ "$(npm view "holoscape@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then echo "Already on npm"; else npm publish; fi
+      - name: It runs for someone who installs it
+        working-directory: ${{ runner.temp }}
+        run: |
+          for _ in $(seq 30); do
+            [ "$(npx --yes "holoscape@$VERSION" --version 2>/dev/null)" = "$VERSION" ] && exit 0
+            sleep 10
+          done
+          echo "::error::holoscape@$VERSION does not run from npm"; exit 1
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

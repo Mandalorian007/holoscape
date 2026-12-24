@@ -1,6 +1,10 @@
 # Embedding
 
-Use the map in your own page or tool. The package has three entry points. It is not on npm yet: until then, run `pnpm pack` in a clone and install the `.tgz` file.
+Use the map in your own page or tool. The package has three entry points.
+
+```sh
+npm install holoscape
+```
 
 | Import | Runs in | Holds |
 | --- | --- | --- |

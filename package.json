@@ -1,7 +1,6 @@
 {
   "name": "holoscape",
   "version": "0.1.0",
-  "private": true,
   "description": "See your codebase as a living map, and replay how it was built.",
   "license": "MIT",
   "author": "Matthew Fontana",
@@ -51,7 +50,7 @@
     "holoscape": "node src/cli.ts",
     "build": "pnpm typecheck && node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && pnpm build:lib && pnpm build:site",
     "build:lib": "tsc -p tsconfig.build.json && node -e \"fs.cpSync('src/view/fonts','dist/view/fonts',{recursive:true})\"",
-    "build:site": "vite build",
+    "build:site": "vite build && node scripts/licenses.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:visual": "playwright test",

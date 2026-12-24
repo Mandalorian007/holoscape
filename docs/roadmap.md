@@ -6,7 +6,7 @@ Each step has to hold up before the next one starts.
 | --- | --- | --- |
 | 1. Layout | Draw very different systems from text alone, and move nothing you already know | Works |
 | 2. Replay | Play a repo's git history as a film | Works |
-| 3. Package | A public repo, then an npm package | Repo is here, npm is next |
+| 3. Package | A public repo and an npm package | Works, new |
 | 4. Live | Watch a repo while agents and people work in it, on one timeline with its history | Works, new |
 | 5. A map that grows by itself | Nobody writes or maintains it | Works, new |
 | 6. Workbench | Chat, running app and map side by side | An idea |
