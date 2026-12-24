@@ -28,11 +28,11 @@ layout(atlas, previous lock) -> new lock
 - Same atlas and same lock always give the same picture. With no lock, the atlas alone decides.
 - The lock is committed, so every machine and teammate learns the same neighborhood.
 - `tidy` means: throw the lock away and lay out again.
-- If a lock is lost or has a merge conflict, it is rebuilt. The cost is one reshuffle, never a broken view.
+- After a merge, valid entries stay and only clashing ones are placed again. A lost lock is rebuilt, at the cost of one reshuffle.
 
-Growth still needs an answer: a fourth item on a three-item island must fit without pushing the neighbors. Candidates are reserved space around each island, or growing in a direction that is kept free. The method note must choose.
+The method is chosen and explained in [research/layout-method.md](research/layout-method.md): islands on fixed plots, with room behind each to grow and streets between them for bridges.
 
-Git replay is a different case. The whole history is known in advance, so positions can be planned for every frame before playing.
+Git replay is a different case. The whole history is known in advance, so places can be reserved for every frame before playing. The plan starts from today's map, so a replay ends on the picture you already know.
 
 ## Proof
 
@@ -52,7 +52,7 @@ Whether it *looks* good is judged by eye, on screenshots of all three at phone a
 
 ## Research
 
-From the artifact, not yet read for this project. Write a one-page note on the chosen method, and why, before coding it. Search terms: dynamic graph drawing, mental map preservation, compound graph layout, orthogonal edge routing.
+The artifact's reading list. The [method note](research/layout-method.md#sources) says which were read. Search terms: dynamic graph drawing, mental map preservation, compound graph layout, orthogonal edge routing.
 
 | Source | Why |
 | --- | --- |

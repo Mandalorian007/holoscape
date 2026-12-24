@@ -19,6 +19,9 @@ Project manager calls. Any of them can be reversed.
 | Standalone package, with Thunder Vision as first host | The watcher has to run on the machine that holds the repo |
 | Production traffic and health are out of scope | The film shows them, the written concept does not, and they need instrumentation in every app |
 | Shared code is drawn as a thin floor under the islands | The artifact's own suggestion, taken as the default to test |
+| Our own small layout engine: islands on fixed plots, bridges only in streets | "Nothing moves" then holds by construction. See [layout method](research/layout-method.md) |
+| A full island overflows into a linked annex ("Orders 2") | Growing in place would eventually need its neighbors to move |
+| Tidy is suggested, never automatic. Offer to tidy bridges before islands | Rerouting bridges keeps the map you have learned |
 | Eight domain colors, reused far apart. The layout assigns a slot and keeps it | More hues cannot be told apart. See [rendering](research/rendering.md#6-theme-and-color) |
 | `WebGLRenderer` with our own small glass shader, merged meshes | Same look as the film at 4 draw calls instead of about 2,600 |
 | Below a readable size, item names hide and island names stay at a fixed screen size | At 20 islands, item names shrink to about 7 px on a laptop |
