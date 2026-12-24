@@ -1,11 +1,8 @@
-import { displayName } from '../../atlas/names.ts';
-import type { Lane, Live, LiveFile } from '../../live/index.ts';
-import { RECENT, STALE } from '../../live/picture.ts';
+import { displayName, itemName } from '../../atlas/names.ts';
+import type { Live, LiveFile } from '../../live/index.ts';
+import { RECENT } from '../../live/picture.ts';
 import { KINDS } from '../map/legend.ts';
 import { make } from './details.ts';
-
-/** Files listed at once in a worktree. */
-const MOST = 30;
 
 /** `4s`, `12m`, `3h`, `5d`. */
 export function ago(ms: number): string {
@@ -20,25 +17,17 @@ export interface Showing {
   now: number;
   /** The part or island that was picked. */
   picked: string | null;
-  /** The only worktree on show. */
-  only: string | undefined;
   /** What was done to these parts before, when history is on show too. */
   past: (items: ReadonlySet<string>) => HTMLElement[];
 }
 
-/** The list beside the map: who works where, or all the work in the part that was picked. */
+/** All the open work in the part that was picked. With nothing picked, the map tells it alone. */
 export class Work {
   private shown = '';
-  /** Worktrees whose old files are unfolded. */
-  private readonly unfolded = new Set<string>();
-  private last: Showing | undefined;
 
-  /** `folded` leaves only the heading of the list where the screen is small. What was picked is always shown. */
   constructor(
     private readonly element: HTMLElement,
     private readonly pick: (key: string | null) => void,
-    private readonly choose: (lane: string | undefined) => void,
-    public folded: boolean,
   ) {}
 
   /** Draws all of it the next time. */
@@ -47,11 +36,9 @@ export class Work {
   }
 
   draw(showing: Showing): void {
-    const { live, now, picked, only, past } = (this.last = showing);
-    const nodes = picked === null ? this.lanes(live, now, only) : this.part(live, now, picked, past);
-    // With nothing open the line at the top says so, and the map gets the room.
-    this.element.hidden = picked === null && live.lanes.every((lane) => !lane.files.length);
-    this.element.classList.toggle('folded', this.folded && picked === null);
+    const { live, now, picked, past } = showing;
+    this.element.hidden = picked === null;
+    const nodes = picked === null ? [] : this.part(live, now, picked, past);
     // Buttons that are replaced under a finger lose the click.
     const words = nodes.map((n) => n.outerHTML).join('');
     if (words === this.shown) return;
@@ -63,64 +50,11 @@ export class Work {
     if (focused >= 0) this.element.querySelectorAll('button')[focused]?.focus();
   }
 
-  private lanes(live: Live, now: number, only: string | undefined): HTMLElement[] {
-    const latest = (lane: Lane) => lane.files[0]?.at ?? lane.head.at;
-    const lanes = live.lanes.toSorted((a, b) => Number(!a.files.length) - Number(!b.files.length) || latest(b) - latest(a));
-    const head = make('header', '');
-    const fold = make('button', 'unfold', this.folded ? 'Show' : 'Hide') as HTMLButtonElement;
-    fold.type = 'button';
-    fold.setAttribute('aria-expanded', String(!this.folded));
-    fold.onclick = () => {
-      this.folded = !this.folded;
-      this.draw(this.last!);
-    };
-    head.append(make('h2', '', lanes.length === 1 ? 'Open work' : `${lanes.length} worktrees`), fold);
-    return [head, ...lanes.map((lane) => this.lane(lane, now, only, lanes.length > 1))];
-  }
-
-  private lane(lane: Lane, now: number, only: string | undefined, several: boolean): HTMLElement {
-    const box = make('div', 'lane');
-    const title = make('button', 'title') as HTMLButtonElement;
-    title.type = 'button';
-    title.disabled = !several;
-    if (several) title.setAttribute('aria-pressed', String(only === lane.id));
-    title.append(make('b', '', lane.name), make('span', 'when', lane.files.length ? `${lane.files.length} ${lane.files.length === 1 ? 'file' : 'files'}` : 'No open work'));
-    title.onclick = () => this.choose(only === lane.id ? undefined : lane.id);
-    box.append(title, make('div', 'when', `Last commit ${ago(now - lane.head.at)} ago: ${lane.head.subject}`));
-    if (only !== undefined && only !== lane.id) return box;
-    const old = lane.files.filter((f) => now - f.at > STALE);
-    const open = this.unfolded.has(lane.id);
-    const listed = open ? lane.files : lane.files.filter((f) => !old.includes(f));
-    const groups = [
-      ['Uncommitted', listed.filter((f) => !f.committed)],
-      ['Committed, not on the main branch', listed.filter((f) => f.committed)],
-    ] as const;
-    for (const [name, files] of groups) {
-      if (!files.length) continue;
-      box.append(make('p', 'group', name));
-      box.append(...files.slice(0, MOST).map((file) => this.file(file, now)));
-      if (files.length > MOST) box.append(make('div', 'when', `${files.length - MOST} more files`));
-    }
-    if (old.length) {
-      const words = `${old.length} ${old.length === 1 ? 'file' : 'files'} untouched for over a day`;
-      const fold = make('button', 'fold', open ? 'Hide old files' : words) as HTMLButtonElement;
-      fold.type = 'button';
-      fold.setAttribute('aria-expanded', String(open));
-      fold.onclick = () => {
-        if (!this.unfolded.delete(lane.id)) this.unfolded.add(lane.id);
-        this.draw(this.last!);
-      };
-      box.append(fold);
-    }
-    return box;
-  }
-
   private file(file: LiveFile, now: number, lane?: string): HTMLElement {
     const { path, added, removed, at, items, status } = file;
     const row = make('button', `file${now - at < RECENT && !file.committed ? ' fresh' : ''}${status === 'D' ? ' gone' : ''}`) as HTMLButtonElement;
     row.type = 'button';
-    row.disabled = !items.length;
-    row.title = items.length ? path : `${path} (not on the map)`;
+    row.title = path;
     const name = make('span', 'path');
     const cut = path.lastIndexOf('/') + 1;
     name.append(make('span', 'folder', path.slice(0, cut)), make('span', 'name', path.slice(cut)));
@@ -145,7 +79,7 @@ export class Work {
     shut.type = 'button';
     shut.setAttribute('aria-label', 'Close details');
     shut.onclick = () => this.pick(null);
-    head.append(make('h2', '', displayName(item?.id ?? domain?.id ?? key)), shut, make('p', '', about.filter(Boolean).join(' · ')));
+    head.append(make('h2', '', item ? itemName(key) : displayName(domain?.id ?? key)), shut, make('p', '', about.filter(Boolean).join(' · ')));
     const nodes = [head];
 
     const path = live.loose[key];

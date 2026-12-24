@@ -1,8 +1,9 @@
 import './page.css';
 import { renamesBetween, stateAt, type About, type Replay, type ReplayState } from '../../replay/index.ts';
 import { boxesOf, dayOf, filmOf, frameAt, pictureOf, type Film } from '../../replay/film.ts';
-import { livePictures, type Live } from '../../live/index.ts';
+import { livePictures, playback, type Live, type Moment } from '../../live/index.ts';
 import { STALE } from '../../live/picture.ts';
+import { shortName } from '../../atlas/names.ts';
 import type { Atlas } from '../../atlas/types.ts';
 import { mount } from '../../view/index.ts';
 import { mapBar } from '../map/bar.ts';
@@ -19,6 +20,11 @@ import { ago, Work } from './work.ts';
 const NARROW = 760;
 /** Pixels kept free above the map for the names of edited files. */
 const NOTES = 44;
+
+/** Seconds between two edits when they are played, and for all of them together when many wait. */
+const PACE = { most: 1.1, least: 0.3, all: 14 };
+/** Milliseconds an edit that was just played stands out. */
+const JUST = 5000;
 
 const find = <T extends Element>(selector: string) => document.querySelector(selector) as T;
 const query = new URLSearchParams(location.search);
@@ -77,6 +83,12 @@ function start(first: Film | undefined, title: string, canLive: boolean, wanted:
 
   function show(jump: boolean): void {
     const now = isNow();
+    // The film of the past runs on into the work of today.
+    if (now && shown.layer === 'history' && film.live && !film.waiting && !jump && !calm.matches) {
+      film.rewind();
+      live = film.live;
+      play();
+    }
     document.body.classList.toggle('now', now);
     find('#now').setAttribute('aria-pressed', String(now));
     if (now && live) showLive(jump);
@@ -110,31 +122,77 @@ function start(first: Film | undefined, title: string, canLive: boolean, wanted:
   }
 
   // ---- Live
+  /** The work as far as it has been played. */
   let live: Live | undefined;
+  const film = playback();
   /** How far the clock of the machine with the repo is ahead of this one. */
   let ahead = 0;
-  let only: string | undefined;
   let connected = false;
   let trouble = '';
   let drawn = '';
   let pictures = livePictures({ shape: innerWidth / innerHeight });
   let order: string | undefined;
-  const work = new Work(
-    panel,
-    view.select,
-    (lane) => {
-      only = lane;
+  const work = new Work(panel, view.select);
+
+  /** When each part was last played, by this machine's clock. */
+  const just = new Map<string, number>();
+  let last: { moment: Moment; at: number } | undefined;
+  let turn = 0;
+
+  /** Lets what waits happen one by one. In the past, or out of sight, it waits until someone looks. */
+  function play(): void {
+    if (turn || !film.waiting || !isNow() || document.hidden) return;
+    if (calm.matches) {
+      while (film.next());
+      live = film.live;
+      return show(false);
+    }
+    const wait = Math.min(PACE.most, Math.max(PACE.least, PACE.all / film.waiting));
+    turn = window.setTimeout(() => {
+      turn = 0;
+      if (!isNow() || document.hidden) return;
+      const moment = film.next();
+      live = film.live;
+      if (moment) {
+        last = { moment, at: Date.now() };
+        for (const item of moment.items) just.set(item, last.at);
+        if (moment.commit) flash(caption, `Committed: ${moment.commit}`, READ.caption, true);
+      }
       show(false);
-    },
-    layers.history,
-  );
+      if (moment) view.pulse(moment.items);
+      play();
+    }, wait * 1000);
+  }
+  document.addEventListener('visibilitychange', play);
+
+  function rewind(): void {
+    clearTimeout(turn);
+    turn = 0;
+    last = undefined;
+    just.clear();
+    film.rewind();
+    live = film.live;
+    show(false);
+    play();
+  }
 
   function showLive(jump: boolean): void {
     if (!live) return;
-    if (only !== undefined && !live.lanes.some((l) => l.id === only)) only = undefined;
     const narrow = picture.clientWidth < NARROW;
     const now = Date.now() + ahead;
-    const { update, notes } = pictures(live, now, only, narrow ? 2 : 5);
+    const { update, notes } = pictures(live, now, undefined, narrow ? 2 : 5);
+    const activity = new Map(update.activity);
+    const working = new Set(update.working);
+    for (const [item, at] of just) {
+      const left = 1 - (Date.now() - at) / JUST;
+      if (left <= 0) just.delete(item);
+      else {
+        activity.set(item, Math.max(activity.get(item) ?? 0, Math.round(left * 20) / 20));
+        working.add(item);
+      }
+    }
+    Object.assign(update, { activity, working });
+    for (const note of notes) if (just.has(note.item)) note.opacity = 1;
     const { renamed, ...rest } = update;
     const was = shown.layer;
     if (was !== 'live') work.forget();
@@ -144,14 +202,15 @@ function start(first: Film | undefined, title: string, canLive: boolean, wanted:
     if (follows && picked) picked = nowCalled(renamed, picked);
     if (order !== undefined && live.places && live.places.id !== order && was === 'live') flash(caption, 'Map put in order', READ.caption, true);
     order = live.places?.id;
-    const signature = JSON.stringify([[...update.activity!], live.atlas, live.lines, live.planned, order]);
+    const signature = JSON.stringify([[...activity], [...working], live.atlas, live.lines, live.planned, order]);
     if (signature !== drawn || was !== 'live') {
       drawn = signature;
       view.update({ ...rest, ...(follows && { renamed }), frame: boxesOf(update.scene), jump: jump || !was });
     }
     // On a phone the names of the parts need the room.
     view.note(narrow ? notes.map(({ by: _, ...note }) => note) : notes);
-    work.draw({ live, now, picked, only, past });
+    work.draw({ live, now, picked, past });
+    find<HTMLElement>('#again').hidden = !live.lanes.some((l) => l.files.some((f) => !f.committed && now - f.at < STALE));
     explain();
   }
 
@@ -173,9 +232,17 @@ function start(first: Film | undefined, title: string, canLive: boolean, wanted:
     let words = trouble;
     if (!words && live) {
       const now = Date.now() + ahead;
+      const playing = last && (film.waiting || Date.now() - last.at < JUST) ? last.moment : undefined;
       const latest = live.lanes.flatMap((lane) => lane.files.map((file) => ({ lane, file }))).sort((a, b) => b.file.at - a.file.at)[0];
       const quiet = latest && now - latest.file.at > STALE ? 'Quiet. ' : '';
-      words = latest ? `${quiet}${latest.file.path} changed ${ago(now - latest.file.at)} ago on ${latest.lane.name}` : 'No open work: everything is committed on the main branch.';
+      const at = live.lanes.filter((l) => l.files.some((f) => !f.committed && now - f.at < STALE)).length;
+      const where = at > 1 ? ` · ${at} worktrees at work` : '';
+      if (playing?.file) {
+        const { path, added, removed, status } = playing.file;
+        const what = { A: 'New', D: 'Deleted', R: 'Moved', M: 'Edited' }[status];
+        words = `${what}: ${shortName(path)}${added ? ` +${added}` : ''}${removed ? ` −${removed}` : ''} on ${playing.lane.name}`;
+      } else if (playing) words = `Committed on ${playing.lane.name}: ${playing.commit}`;
+      else words = latest ? `${quiet}${latest.file.path} changed ${ago(now - latest.file.at)} ago on ${latest.lane.name}${where}` : film.waiting ? 'Open work' : 'No open work: everything is committed on the main branch.';
     }
     if (subject.textContent !== words) subject.textContent = words;
     if (timeline.film) scrubber.setAttribute('aria-valuenow', String(timeline.film.replay.steps.length - 1));
@@ -194,10 +261,12 @@ function start(first: Film | undefined, title: string, canLive: boolean, wanted:
       show(false);
     });
     hear<Live>('live', (next) => {
-      live = next;
-      ahead = live.now - Date.now();
+      film.take(next);
+      live = film.live;
+      ahead = next.now - Date.now();
       trouble = '';
       show(false);
+      play();
     });
     hear<string>('trouble', (words) => {
       trouble = words;
@@ -218,7 +287,7 @@ function start(first: Film | undefined, title: string, canLive: boolean, wanted:
     trouble = '';
   }
   // Work cools down and ages on its own.
-  setInterval(() => isNow() && show(false), 1000);
+  setInterval(() => isNow() && (show(false), play()), 1000);
 
   // ---- Both
   let asked = 0;
@@ -337,6 +406,10 @@ function start(first: Film | undefined, title: string, canLive: boolean, wanted:
   find<HTMLElement>('#layers').hidden = !canLive;
   layerButtons(find('#layers'), layers, setLayers);
   find<HTMLElement>('#now').onclick = () => timeline.end();
+  find<HTMLElement>('#again').onclick = () => {
+    timeline.end();
+    rewind();
+  };
   // A video is always wide, whatever screen it is made on.
   offerVideo(async () => (portrait.matches && repo) || !timeline.film ? load('wide') : timeline.film, {
     button: find('#save'),

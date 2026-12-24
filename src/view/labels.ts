@@ -2,7 +2,7 @@ import { MeshBasicMaterial, Vector3, type Object3D } from 'three';
 import { BatchedText, Text } from 'troika-three-text';
 import type { Camera } from './camera.ts';
 import { smooth, type Palette } from './glass.ts';
-import { displayName } from '../atlas/names.ts';
+import { displayName, itemName } from '../atlas/names.ts';
 import { ISLAND, ITEM } from './shapes.ts';
 import type { Stage, StageIsland, StageItem } from './stage.ts';
 import type { Note } from './types.ts';
@@ -68,6 +68,8 @@ export class Labels {
   private readonly texts = new Map<string, Text>();
   private readonly tags = new Map<string, Tag>();
   private used = new Set<string>();
+  /** Items whose note lights up the next time it is drawn. */
+  private readonly flashing = new Set<string>();
   private notes: Box[] = [];
   /** Rounds of letters being shaped, which happens away from the page. */
   private pending = 0;
@@ -88,6 +90,11 @@ export class Labels {
       for (const done of this.waiting.splice(0)) done();
     });
     this.object = this.batch;
+  }
+
+  /** Something just happened in these items, so their notes light up for a moment. */
+  flash(items: string[]): void {
+    for (const item of items) this.flashing.add(item);
   }
 
   get shaping(): boolean {
@@ -183,7 +190,7 @@ export class Labels {
 
   private itemName(o: StageItem, palette: Palette, island: StageIsland | undefined, items: StageItem[]): Name {
     const [x, y, z] = o.at as [number, number, number];
-    const words = displayName(o.key.slice(o.key.indexOf('.') + 1));
+    const words = itemName(o.key);
     const key = `item ${o.key}`;
     const text = this.textFor(key, words, palette);
     const at = new Vector3(x, y + o.tall - ITEM.h / 2 + 0.002, z + ITEM.d / 2 + 0.004);
@@ -260,6 +267,10 @@ export class Labels {
     this.notes.push(spot);
     beams.push(beamOf(spot));
     this.used.add(key);
+    if (this.flashing.delete(note.item)) {
+      const color = palette.css(stage.islands.get(o.island));
+      element.animate([{ background: `color-mix(in srgb, ${color} 65%, var(--background))`, boxShadow: `0 0 18px 2px ${color}` }, { background: 'var(--background)', boxShadow: `0 0 0 0 ${color}` }], { duration: 1100, easing: 'ease-out' });
+    }
     element.style.opacity = note.opacity.toFixed(2);
     element.style.transform = `translate(${(spot.x - w / 2).toFixed(1)}px, ${(spot.y - h / 2).toFixed(1)}px)`;
     const beam = element.lastElementChild as HTMLElement;

@@ -62,7 +62,7 @@ It holds names, paths and connections, and no positions or colors. [The whole fo
 A timeline runs from the first commit to **now**. Each end has its switch, so you can look at the past, the present, or both.
 
 - **History.** Play, scrub and click through it. Each step shows the files it edited and where they belong.
-- **Live.** Uncommitted edits light up within a second or two, in every git worktree at once. There are no agent hooks: it reads git, so any agent or person shows up. [More about live](docs/live.md).
+- **Live.** Watch the work happen: each uncommitted edit plays out on the map within a second or two, in every git worktree at once. There are no agent hooks: it reads git, so any agent or person shows up. [More about live](docs/live.md).
 
 ![A replay in the middle of its history, with a timeline of all changes](https://raw.githubusercontent.com/Mandalorian007/holoscape/main/docs/images/player.jpg)
 

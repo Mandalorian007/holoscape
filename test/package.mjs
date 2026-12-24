@@ -104,7 +104,7 @@ declare global {
   await page.goto(`${url}player.html?repo=my-shop`);
   await page.getByText('No open work').first().waitFor({ timeout: 30_000 });
   put('my-shop/app/new.ts', 'export {};\n');
-  await page.getByRole('button', { name: 'app/new.ts' }).waitFor({ timeout: 15_000 });
+  await page.locator('#subject', { hasText: 'New: new.ts +1' }).waitFor({ timeout: 15_000 });
   // And once it is committed, the replay follows, in a thread of its own.
   run('git', ['add', '.'], repo);
   run('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'New'], repo);

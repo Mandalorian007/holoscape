@@ -39,8 +39,14 @@ export interface StageItem extends Thing {
   /** How busy it looks now, and how busy it is, 0 to 1. */
   heat: number;
   busy: number;
-  /** Height of its block now, and where it is heading. */
+  /** Seconds since something happened here, or -1. It waits for the item to be there. */
+  beat: number;
+  /** Whether work goes on here, and how much of that shows, 0 to 1. */
+  works: boolean;
+  run: number;
+  /** Height of its block as drawn, without a hop, and where that is heading. */
   tall: number;
+  grown: number;
   toTall: number;
   /** How much of it is there: 1, or 0 when it is only planned. */
   solid: number;
@@ -75,6 +81,9 @@ type Motion = Theme['motion'];
 const FLASH = 1.4;
 /** Added to the block of the largest item. More would hide the row behind it. */
 export const RISE = 0.5;
+/** Seconds an event takes to ring out, and to hop. */
+export const BEAT = 1.3;
+const HOP = 0.5;
 /** Between these numbers of bridges, the ones between islands step back so the islands lead. */
 const CROWDED = [35, 60] as const;
 
@@ -85,9 +94,11 @@ export class Stage {
   readonly causeways = new Map<string, StageCauseway>();
   /** Goes up whenever something is added, removed or changes shape. */
   version = 0;
+  /** Seconds that machinery has been running. */
+  clock = 0;
   private lit: ReadonlySet<string> | null = null;
 
-  set(atlas: Atlas, scene: Scene, motion: Motion, activity?: ReadonlyMap<string, number>, sizes?: ReadonlyMap<string, number>, ghosts?: ReadonlySet<string>): void {
+  set(atlas: Atlas, scene: Scene, motion: Motion, activity?: ReadonlyMap<string, number>, sizes?: ReadonlyMap<string, number>, ghosts?: ReadonlySet<string>, working?: ReadonlySet<string>): void {
     const kinds = new Map<string, ItemKind>();
     for (const item of [...atlas.domains.flatMap((d) => d.items), ...atlas.outside]) kinds.set(item.key, item.kind);
     const links = new Map(atlas.links.map((l) => [l.key, l]));
@@ -107,14 +118,15 @@ export class Stage {
       const old = this.items.get(s.key);
       const busy = activity?.get(s.key) ?? 0;
       const toTall = ITEM.h + RISE * Math.min(1, sizes?.get(s.key) ?? 0);
+      const works = working?.has(s.key) ?? false;
       const toSolid = ghosts?.has(s.key) ? 0 : 1;
       if (old) {
         if (!same(old.to, to)) this.version++;
-        Object.assign(old, { want: true, to, busy, toTall, toSolid, island: s.island, nextKind: old.kind === kind ? undefined : kind });
+        Object.assign(old, { want: true, to, busy, works, toTall, toSolid, island: s.island, nextKind: old.kind === kind ? undefined : kind });
       } else {
         const p = -(turn++ * gap) / motion.item;
         const { key, island } = s;
-        this.items.set(key, { key, island, kind, at: [...to], to, p, want: true, light: 1, hot: 0, heat: 0, busy, tall: toTall, toTall, solid: toSolid, toSolid });
+        this.items.set(key, { key, island, kind, at: [...to], to, p, want: true, light: 1, hot: 0, heat: 0, busy, beat: -1, works, run: 0, tall: toTall, grown: toTall, toTall, solid: toSolid, toSolid });
         this.version++;
       }
     }
@@ -194,6 +206,32 @@ export class Stage {
   /** Keys that keep their light. `null` lights everything. */
   focus(lit: ReadonlySet<string> | null): void {
     this.lit = lit;
+  }
+
+  /** Something happened in these items. */
+  pulse(keys: Iterable<string>): void {
+    for (const key of keys) {
+      const o = this.items.get(key);
+      if (o) o.beat = 0;
+    }
+  }
+
+  /** Whether anything moves only to show that work goes on. That never comes to an end by itself. */
+  get running(): boolean {
+    return [...this.items.values()].some((o) => o.beat >= 0 || o.works || o.run > 0);
+  }
+
+  /** Moves what shows that work goes on, apart from what is being built. */
+  private live(dt: number): void {
+    this.clock += dt;
+    for (const o of this.items.values()) {
+      const on = o.works && o.want ? 1 : 0;
+      o.run = Math.abs(o.run - on) < 0.01 ? on : on + (o.run - on) * Math.exp(-dt * 2.5);
+      if (o.beat >= 0 && o.p === 1) o.beat += dt;
+      if (o.beat > BEAT) o.beat = -1;
+      const hop = o.beat > 0 && o.beat < HOP ? Math.sin((Math.PI * o.beat) / HOP) : 0;
+      o.tall = o.grown + 0.24 * hop;
+    }
   }
 
   /** Advances by `dt` seconds, building `speed` times as fast as usual. Returns false once nothing moves any more. */
@@ -296,7 +334,7 @@ export class Stage {
     this.islands.forEach((o, id) => glow(id, o));
     this.items.forEach((o, key) => {
       glow(key, o);
-      o.tall = ease(o.tall, o.toTall, motion.move);
+      o.grown = ease(o.grown, o.toTall, motion.move);
       o.solid = ease(o.solid, o.toSolid, motion.move);
       const busy = o.want ? o.busy : 0;
       o.heat = ease(o.heat, busy, busy > o.heat ? motion.flare : motion.settle);
@@ -308,12 +346,15 @@ export class Stage {
       const within = this.items.get(o.from)?.island === this.items.get(o.to)?.island;
       glow(key, o, within ? 1 : 1 + (theme.bridge.crowded - 1) * crowd);
     });
+    this.live(dt);
     return moving;
   }
 
   /** Jumps to the finished state. */
   finish(theme: Theme): void {
     while (this.step(1e6, theme));
+    // Nothing rings on from before the jump.
+    this.clock = 0;
   }
 }
 

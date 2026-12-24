@@ -13,7 +13,7 @@ import {
 } from 'three';
 import { BLOCK, FOOTPRINT, HALO, ISLAND, ITEM, MACHINE_SCALE, SLAB, causeway, machinery, type Piece, type Solid } from './shapes.ts';
 import { PART_TEXELS, glassMaterial, haloMaterial, lineMaterial } from './shaders.ts';
-import type { Stage, StageCauseway, StageIsland, StageItem } from './stage.ts';
+import { BEAT, type Stage, type StageCauseway, type StageIsland, type StageItem } from './stage.ts';
 import type { Theme } from './theme.ts';
 
 interface Part {
@@ -125,13 +125,14 @@ export class Glass {
       glow: Color,
       edge: Color,
       edgeOpacity: number,
+      ring = 0,
     ) => {
       // prettier-ignore
       this.data.set([
         x!, y!, z!, stretch[0],
         sx!, sy!, sz!, stretch[1],
         surface.r, surface.g, surface.b, opacity,
-        glow.r, glow.g, glow.b, 0,
+        glow.r, glow.g, glow.b, ring,
         edge.r, edge.g, edge.b, edgeOpacity,
       ], row++ * PART_TEXELS * 4);
     };
@@ -178,15 +179,19 @@ export class Glass {
       const busy = item.heat * smooth((p - 0.3) / 0.4) * (0.15 + 0.85 * light);
 
       const shown = p > 0 ? 1 : 0;
-      const halo = color.clone().multiplyScalar(busy * glass.halo);
-      put([x, y + 0.02, z], [1, 1, 1], [0, 0], none, 0, halo, color, smooth(p / 0.12) * fresh * light);
+      // What happens here rings out over the ground around it.
+      const ring = item.beat > 0 ? item.beat / BEAT : 0;
+      const wide = ring ? 1.9 : 1;
+      const halo = color.clone().multiplyScalar(ring ? 2.6 * light : busy * glass.halo);
+      put([x, y + 0.02, z], [wide, 1, wide], [0, 0], none, 0, halo, color, smooth(p / 0.12) * fresh * light, ring);
+      const flash = ring ? (1 - ring) ** 2 * light : 0;
       put(
         [x, y, z],
         [shown, shown * Math.max(0.01, smooth((p - 0.12) / 0.34)) * (item.tall / ITEM.h), shown],
         [0, 0],
         tint(glass.block, color, 0.15, glass.blockTint),
         glass.blockOpacity * (0.2 + 0.8 * light) * (0.12 + 0.88 * solid),
-        color.clone().multiplyScalar(fresh * 0.12 + busy * glass.busy),
+        color.clone().multiplyScalar(fresh * 0.12 + busy * glass.busy + flash * 0.7),
         new Color(line.item).lerp(color, line.blockTint + (1 - line.blockTint) * fresh),
         (0.75 + 0.25 * fresh) * light + 0.6 * busy,
       );
@@ -195,13 +200,15 @@ export class Glass {
       edge.lerp(color, fresh * 0.7);
       pieces.forEach((piece, i) => {
         const size = MACHINE_SCALE * Math.max(0, pop((p - 0.45 - (0.42 * i) / pieces.length) / 0.13));
+        // Its machinery runs while someone works on it.
+        const stroke = item.run * 0.045 * (1 + Math.sin(stage.clock * 5 - i * 1.1));
         put(
-          [x + piece.x * MACHINE_SCALE, y + item.tall + piece.y * MACHINE_SCALE, z + piece.z * MACHINE_SCALE],
+          [x + piece.x * MACHINE_SCALE, y + item.tall + piece.y * MACHINE_SCALE + stroke, z + piece.z * MACHINE_SCALE],
           [size, size, size],
           [0, 0],
           piece.glow > 0.3 ? color.clone().multiplyScalar(glass.machineTint) : new Color(glass.machine),
           (glass.machineOpacity * light + 0.03) * (0.12 + 0.88 * solid),
-          color.clone().multiplyScalar(solid * piece.glow * (0.5 + hot * 1.2 + busy) * (0.1 + 0.9 * light) + fresh * 0.2 + busy * 0.35),
+          color.clone().multiplyScalar(solid * piece.glow * (0.5 + hot * 1.2 + busy) * (0.1 + 0.9 * light) + fresh * 0.2 + busy * 0.35 + flash),
           edge,
           0.9 * light,
         );

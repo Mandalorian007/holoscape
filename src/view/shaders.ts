@@ -11,7 +11,7 @@ import type { Theme } from './theme.ts';
 
 /** Texels per row of the two state textures. The writers are in glass.ts and bridges.ts. */
 export const PART_TEXELS = 5;
-export const BRIDGE_TEXELS = 2;
+export const BRIDGE_TEXELS = 3;
 
 type Uniforms = Record<string, IUniform>;
 
@@ -138,8 +138,14 @@ export function haloMaterial(state: IUniform<DataTexture | null>): ShaderMateria
       flat varying vec4 vGlow;
       varying vec3 vNormal;
       void main() {
-        float fade = max(0., 1. - length(vNormal.xz));
-        gl_FragColor = vec4(vGlow.rgb, fade * fade);
+        float far = length(vNormal.xz);
+        float fade = max(0., 1. - far);
+        float light = fade * fade;
+        if (vGlow.a > 0.) {
+          float edge = (far - .25 - .7 * vGlow.a) * 22.;
+          light = exp(-edge * edge) * (1. - vGlow.a) * step(far, 1.);
+        }
+        gl_FragColor = vec4(vGlow.rgb, light);
         ${OUTPUT}
       }
     `,
@@ -167,12 +173,13 @@ export function bridgeMaterial(
       attribute vec4 info; // row, distance along the bridge, 1 for a plug, 1 for a side wall
       uniform highp sampler2D state;
       uniform float worldPerPixel;
-      flat varying vec4 vColor, vDraw;
+      flat varying vec4 vColor, vDraw, vFlow;
       varying float vAt, vSide;
       void main() {
         int r = int(info.x + .5);
         vColor = texelFetch(state, ivec2(0, r), 0);
         vDraw = texelFetch(state, ivec2(1, r), 0);
+        vFlow = texelFetch(state, ivec2(2, r), 0);
         vAt = info.y;
         vSide = info.w;
         // Never thinner than a pixel or so, or far bridges break up.
@@ -185,7 +192,7 @@ export function bridgeMaterial(
       }
     `,
     fragmentShader: /* glsl */ `
-      flat varying vec4 vColor, vDraw;
+      flat varying vec4 vColor, vDraw, vFlow; // vFlow: how far the light got, how bright, which way, how far apart
       varying float vAt, vSide;
       ${LIGHT}
       uniform vec3 bridgeBody;
@@ -193,7 +200,9 @@ export function bridgeMaterial(
         if (vAt > vDraw.x || vColor.a < .004) discard;
         if (vDraw.y > 0. && fract(vAt / vDraw.y) > .5) discard;
         if (vColor.a ${faded ? '>=' : '<'} .7) discard;
-        gl_FragColor = vec4(bridgeBody * lightOn(vec3(0., 1., 0.)) + vColor.rgb * (1. - .45 * vSide), vColor.a);
+        float behind = vFlow.y > 0. ? fract((vFlow.x - vFlow.z * vAt) / vFlow.w) * vFlow.w : 0.;
+        float run = vFlow.y * exp(-behind * 4.);
+        gl_FragColor = vec4(bridgeBody * lightOn(vec3(0., 1., 0.)) + vColor.rgb * (1. - .45 * vSide) + (vColor.rgb * 2. + .5) * run, vColor.a);
         ${OUTPUT}
       }
     `,

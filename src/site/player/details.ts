@@ -1,6 +1,6 @@
 import type { Item } from '../../atlas/types.ts';
 import type { Replay, ReplayState } from '../../replay/index.ts';
-import { displayName } from '../../atlas/names.ts';
+import { displayName, itemName } from '../../atlas/names.ts';
 import { KINDS } from '../map/legend.ts';
 import { editsOf, type Edit } from './edits.ts';
 import { dayOf } from '../../replay/film.ts';
@@ -21,7 +21,7 @@ function listOf(replay: Replay, edits: Edit[], several: boolean, now?: number): 
   for (const { step, item: of, files } of edits.slice(0, MOST)) {
     const { date, subject } = replay.steps[step]!;
     const entry = make('li', step === now ? 'now' : '');
-    entry.append(make('div', 'when', several ? `${dayOf(date)} · ${nameOf(of)}` : dayOf(date)), make('div', 'why', subject));
+    entry.append(make('div', 'when', several ? `${dayOf(date)} · ${itemName(of)}` : dayOf(date)), make('div', 'why', subject));
     for (const [path, added, removed] of files.slice(0, 5)) {
       const row = make('div', 'file');
       const name = make('span', 'path');
@@ -38,7 +38,6 @@ function listOf(replay: Replay, edits: Edit[], several: boolean, now?: number): 
   return list;
 }
 
-const nameOf = (key: string) => displayName(key.slice(key.indexOf('.') + 1));
 
 /** What was done to these parts in all of history, to go below the open work in them. */
 export function pastOf(replay: Replay, items: ReadonlySet<string>): HTMLElement[] {
@@ -80,7 +79,7 @@ export class Details {
     shut.type = 'button';
     shut.setAttribute('aria-label', 'Close details');
     shut.onclick = this.close;
-    head.append(make('h2', '', domain ? displayName(domain.id) : nameOf(key)), shut, make('p', '', about.filter(Boolean).join(' · ')));
+    head.append(make('h2', '', domain ? displayName(domain.id) : itemName(key)), shut, make('p', '', about.filter(Boolean).join(' · ')));
 
     const nothing = item?.kind === 'outside' ? 'An outside service. It has no files here.' : 'No edits yet.';
     const top = sameKey ? this.element.scrollTop : 0;

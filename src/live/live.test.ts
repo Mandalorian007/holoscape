@@ -22,7 +22,7 @@ const raw = (lanes: RawLane[], atlas = ATLAS): Raw => ({
 
 test('work lands on its part, and lines follow', () => {
   const live = assembleLive(raw([lane('a', [file('app/cart/page.tsx'), file('README.md')])]));
-  expect(live.lanes[0]!.files.map((f) => f.items)).toEqual([[], ['shop.cart']]);
+  expect(live.lanes[0]!.files.map((f) => f.items)).toEqual([['project.docs'], ['shop.cart']]);
   expect(live.lines['shop.cart']).toBe(17);
   expect(live.loose).toEqual({});
   expect(live.planned).toEqual([]);
@@ -86,7 +86,7 @@ test('on a map that grows by itself, new work gets the name and place it keeps',
   ];
   const live = assembleLive({ ...raw([lane('a', work)]), grows: 'shop' });
   expect(live.loose).toEqual({ 'mail.core': 'src/mail/*' });
-  expect(live.lanes[0]!.files.map((f) => [f.path, f.items[0]])).toEqual(expect.arrayContaining([['index.ts', undefined], ['elsewhere/list.tsx', 'shop.cart']]));
+  expect(live.lanes[0]!.files.map((f) => [f.path, f.items[0]])).toEqual(expect.arrayContaining([['index.ts', 'project.shared'], ['elsewhere/list.tsx', 'shop.cart']]));
   // Landed on the main branch a moment ago, and the map was not brought up to date yet.
   const landed = assembleLive({ ...raw([]), files: new Map([...raw([]).files, ['src/mail/send.ts', 4]]), grows: 'shop' });
   expect(landed.loose).toEqual({});

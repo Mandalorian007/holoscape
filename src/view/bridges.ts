@@ -18,6 +18,8 @@ import type { Stage, StageBridge } from './stage.ts';
 /** Keeps a bridge just clear of the glass it lies on. */
 const LIFT = 0.012;
 const DASH = 0.17;
+/** Light that runs along a bridge from a part being worked on: its pace per second, and the distance between two. */
+const FLOW = { pace: 1.5, apart: 3 };
 
 /** All bridges as flat ribbons in one geometry, drawn in two passes (see `bridgeMaterial`). */
 export class Bridges {
@@ -121,9 +123,11 @@ export class Bridges {
         .lerp(palette.of(island ? stage.islands.get(island) : undefined), look.tint)
         .multiplyScalar(look.strength + bridge.hot * 0.6);
       const rise = (key: string) => (stage.items.get(key)?.tall ?? ITEM.h) - ITEM.h;
+      // It runs away from where the work is.
+      const [from, to] = [bridge.from, bridge.to].map((key) => stage.items.get(key)?.run ?? 0) as [number, number];
       const drawn = bridge.p > 0 ? smooth(bridge.p) * length : -1;
       this.data.set(
-        [color.r, color.g, color.b, bridge.light, drawn, bridge.type === 'event' ? dash : 0, rise(bridge.from), rise(bridge.to)],
+        [color.r, color.g, color.b, bridge.light, drawn, bridge.type === 'event' ? dash : 0, rise(bridge.from), rise(bridge.to), stage.clock * FLOW.pace, bridge.p === 1 ? Math.max(from, to) * bridge.light : 0, from >= to ? 1 : -1, FLOW.apart],
         row * BRIDGE_TEXELS * 4,
       );
     });

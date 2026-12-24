@@ -6,6 +6,12 @@ export function displayName(id: string): string {
   return (words.charAt(0).toUpperCase() + words.slice(1)).replace(ACRONYMS, (word) => word.toUpperCase()).replace(/\bI18n\b/, 'i18n');
 }
 
+/** What a part is called, by its key. The main part of a domain has the name of the domain: `mail.core` becomes `Mail`. */
+export function itemName(key: string): string {
+  const [domain, id] = [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
+  return displayName(id === 'core' && domain ? domain : id);
+}
+
 /** Names that say nothing without their folder. */
 const COMMON = /^(index|page|route|layout|actions?|types|utils?|schema|main|mod|__init__|loading|error)\.\w+$/;
 

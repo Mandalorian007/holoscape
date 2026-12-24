@@ -6,7 +6,7 @@ import type { Source, Tree } from '../history/imports.ts';
 import { isCode, ownerOf } from '../history/paths.ts';
 import type { FileChange, ItemChange, Step } from '../replay/types.ts';
 import { bridge } from './links.ts';
-import { flat, follow, rulesFor, settle, type Ground } from './settle.ts';
+import { flat, follow, rulesFor, settle, split, type Ground } from './settle.ts';
 
 /** What the one who names things gets to see: the repo as it was at that moment, and nothing of what came later. */
 export interface Ask {
@@ -159,6 +159,15 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
     let rules = rulesFor(map);
     const homeless = commit.files.filter((f) => f.status !== 'D' && isCode(f.path) && !ownerOf(rules, f.path)).map((f) => f.path);
     if (homeless.length) changed = settle(map, homeless, mapped(), flat(codeFiles()) ? start : undefined) || changed;
+    // Files next to the ones in this commit that now belong to another part.
+    const told = new Map<string, string | undefined>();
+    // One who names things tells crowded folders apart with more sense.
+    if (!name && split(map, new Map([...files].filter(([path]) => isCode(path)).map(([path, { lines }]) => [path, lines])))) {
+      changed = true;
+      const here = new Set(commit.files.map((f) => f.path));
+      const next = rulesFor(map);
+      for (const [path, old] of owners) if (old && !here.has(path) && ownerOf(next, path) !== old) told.set(path, old);
+    }
     if (changed) reown();
     else for (const { path, status } of commit.files) if (status !== 'D') owners.set(path, ownerOf(rules, path));
 
@@ -190,6 +199,12 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
         if (owner) count(owner, old!.path, 0, old!.lines);
         if (now) count(now, path, files.get(path)!.lines, 0);
       }
+    }
+    for (const [path, old] of told) {
+      const { lines } = files.get(path)!;
+      const now = owners.get(path);
+      if (old) count(old, path, 0, lines);
+      if (now) count(now, path, lines, 0);
     }
     const changes = [...counts].flatMap(([key, { added, removed, files }]): ItemChange[] => {
       if (!was.has(key) && !alive.has(key)) return [];

@@ -40,7 +40,7 @@ If Claude cannot be reached, or you have hit a limit, the map goes on by folders
 holoscape add ../shop --no-ai
 ```
 
-Folders then name everything, and nothing is sent anywhere. That suits a repo whose folders are already named after its subjects. Holoscape remembers the choice for this repo. To have the map named after all, run `holoscape add ../shop --model=opus`.
+Folders then name everything, and nothing is sent anywhere. A folder with ten or more files side by side is told apart further, by files whose names start with the same word (`report-list.ts` and `report-theme.ts` become Report) and by large files. That suits a repo whose folders are already named after its subjects. Holoscape remembers the choice for this repo. To have the map named after all, run `holoscape add ../shop --model=opus`.
 
 ## Pin it down
 

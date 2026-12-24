@@ -28,9 +28,11 @@ main {
   padding: 6px 20px;
   background: #070b12;
 }
+#bar > button:not([hidden]) {
+  display: flex;
+}
 #bar > button {
   flex: none;
-  display: flex;
   align-items: center;
   gap: 6px;
   height: 36px;
@@ -136,7 +138,7 @@ main {
   }
   #bar {
     display: grid;
-    grid-template: auto auto minmax(0, 1fr) / auto auto;
+    grid-template: auto auto auto minmax(0, 1fr) / auto auto;
     align-items: stretch;
     justify-items: stretch;
     gap: 6px 4px;
@@ -181,7 +183,7 @@ main {
     border-radius: 0 0 10px 10px;
   }
   #bar .legend {
-    grid-area: 1 / 2 / 4 / 3;
+    grid-area: 1 / 2 / 5 / 3;
     width: 128px;
     margin: 0;
     overflow: auto;

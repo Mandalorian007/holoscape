@@ -1,6 +1,6 @@
 import type { Atlas } from '../atlas/types.ts';
 import type { Scene } from '../layout/types.ts';
-import { displayName } from '../atlas/names.ts';
+import { displayName, itemName } from '../atlas/names.ts';
 import type { ChangeKind, Frame, Replay, Span } from './types.ts';
 
 export interface ItemState {
@@ -139,7 +139,6 @@ export function captionAt(replay: Replay, step: number): string | undefined {
   return [...start, ...say(back, 'Back'), ...say(gone, 'Gone')].join('. ') || undefined;
 }
 
-const itemName = (key: string) => displayName(key.slice(key.indexOf('.') + 1));
 
 /** One line on what a step did to the map: what is new or gone, or else what it worked on most. */
 export function activityAt(replay: Replay, step: number): string | undefined {

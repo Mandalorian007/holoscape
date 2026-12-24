@@ -23,17 +23,26 @@ Each has a switch, in the library and on every map. Your choice is remembered.
 
 With both on, a part you pick shows its open work first, and below that what was done to it before.
 
+## The work plays out on the map
+
+Edits happen one after another, like steps of the history. The part hops, a ring runs out from it, and a tag names the file and its lines. A new part arrives with its first file. A commit rings through every part it holds, and their glow settles.
+
+Open a map while work is under way, and you first see how it got there: its latest edits, in order, in about a quarter of a minute. **Replay work** shows them again. Git only knows the last change to each file, so whatever happened before you looked is one edit per file.
+
+If your system asks for reduced motion, everything is simply there.
+
 ## What you see
 
 | On the map | Means |
 | --- | --- |
+| Machinery at work, and light running along its lines | A file of this part changed less than a minute ago |
 | Bright glow | A file of this part changed in the last minute or so |
 | Calm glow | Uncommitted work that is resting |
 | Faint glow | Committed, but not on the main branch yet. Or untouched for over a day |
 | A tag | The file, its added and removed lines, and its branch when several are at work |
 | Only an outline | A line on a map someone wrote, with no code yet: planned |
 
-Beside the map is a list of worktrees with their files. Choose a worktree to see it alone, or a part to see all the work in it.
+The line at the top says what just happened, and on which branch. Pick a part to see all the work in it, by worktree.
 
 ## Worktrees
 
@@ -44,7 +53,9 @@ Every git worktree of the repo is watched, wherever it lies. If each agent has i
 
 ## The map while code changes
 
-**New code is on the map at once,** saved or not, in any worktree. Its folder decides where.
+**New code is on the map at once,** committed or not, in any worktree. Its folder decides where.
+
+**Everything else has a place too.** Documents, settings and other files that belong to no part stand on an island called Project.
 
 **The history follows.** With each commit on the main branch, the replay gets a step.
 
@@ -61,7 +72,6 @@ If the repo has a `holoscape.atlas`, nothing is ever renamed. Instead:
 
 ## Limits
 
-- Files that belong to no part and are not code, such as notes, are in the list but not on the map.
 - Files git ignores are not seen.
 - In very large repos it looks less often, so that looking takes at most a fifth of the time.
 - Git knows which files changed, not who changed them or why.

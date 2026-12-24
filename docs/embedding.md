@@ -116,15 +116,17 @@ const follower = followRepo('../shop', {
 In the browser:
 
 ```ts
-import { livePictures, type Live } from 'holoscape';
+import { livePictures, playback, type Live } from 'holoscape';
 
 const present = livePictures({ shape: element.clientWidth / element.clientHeight });
+const work = playback();
 let live: Live | undefined;
 let ahead = 0; // Between the two clocks.
 
 function onLive(next: Live) {
-  live = next;
-  ahead = live.now - Date.now();
+  work.take(next);
+  live = work.live;
+  ahead = next.now - Date.now();
   draw();
 }
 
@@ -135,7 +137,18 @@ function draw() {
   view.note(notes);
 }
 setInterval(draw, 1000);
+
+// Lets edits happen one at a time.
+setInterval(() => {
+  const moment = work.next();
+  if (!moment) return;
+  live = work.live;
+  draw();
+  view.pulse(moment.items);
+}, 800);
 ```
+
+`playback` turns states into moments. Each has the worktree (`lane`), its `items`, and the `file` that was edited or the subject of the `commit`. `work.waiting` says how many are still to come, and `work.rewind()` starts the open work over. To show every state as it is, leave `playback` out and set `live = next`.
 
 It is drawn again each second because the glow cools down with time. A third argument to `present`, the `id` of a worktree, shows that one alone.
 
@@ -178,6 +191,7 @@ Use `tall.json` in place of `replay.json` on a screen that is taller than wide, 
 | --- | --- |
 | `update(state)` | Shows a state, and animates only what differs from the last one |
 | `note(notes)` | Replaces the file tags |
+| `pulse(keys)` | Something just happened in these parts: they hop, and a ring runs out from each |
 | `select(key \| null)` | Lights a part (`orders.checkout`) or an island (`orders`) and what it connects to |
 | `cover({ top, right, bottom })` | Keeps the map clear of your own controls, in pixels |
 | `autoFrame` | Whether the camera keeps everything in view by itself. It stops when the user zooms or drags |
@@ -192,6 +206,7 @@ Use `tall.json` in place of `replay.json` on a screen that is taller than wide, 
 | --- | --- |
 | `atlas`, `scene` | The map, and where things are |
 | `activity` | How much each part glows, 0 to 1 |
+| `working` | Parts someone is working on right now. Their machinery runs |
 | `sizes` | How tall each part is, 0 to 1 |
 | `ghosts` | Parts to draw as outlines |
 | `renamed` | New names, each with the old one, so that parts glide instead of leaving and coming back |
@@ -201,7 +216,7 @@ Use `tall.json` in place of `replay.json` on a screen that is taller than wide, 
 
 `mount(element, options)` takes `theme`, `onSelect(key)` and `onAutoFrame(on)`.
 
-With `prefers-reduced-motion`, changes show at once.
+With `prefers-reduced-motion`, changes show at once and `pulse` does nothing.
 
 ## Themes
 

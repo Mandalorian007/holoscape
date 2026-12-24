@@ -29,6 +29,8 @@ export interface Raw {
 
 /** Holds work that is near no domain in particular. */
 export const UNMAPPED = 'unmapped';
+/** Holds what every project has and no part covers, so that all work is seen somewhere. */
+export const PROJECT = 'project';
 /** New parts drawn at once. Someone adding fifty folders is not adding fifty parts. */
 const MOST_LOOSE = 12;
 /** Share of the mapped files around a new one that a domain needs to claim it. */
@@ -88,6 +90,8 @@ export function assembleLive({ now, atlas: text, files: base, read, lanes, grows
   const loose = grows === undefined ? settle(homeless, mapped, atlas) : growInto(atlas, homeless, mapped, base, grows);
   for (const { file } of homeless) for (const key of file.items) count(key, file.added - file.removed);
   if (grows !== undefined) prune(atlas, new Set([...alive, ...Object.keys(loose), ...placed.flatMap((l) => l.files.flatMap((f) => f.items))]));
+  const written = new Set(itemsOf(atlas).map((i) => i.key));
+  addRest(atlas, base, placed, mainRules, count);
   const known = itemsOf(atlas).map((i) => i.key);
   return {
     version: 1,
@@ -97,10 +101,46 @@ export function assembleLive({ now, atlas: text, files: base, read, lanes, grows
     ...(grows !== undefined && { grows: true as const }),
     atlas,
     loose,
-    planned: grows === undefined ? known.filter((key) => !alive.has(key) && !(key in loose)) : [],
+    planned: grows === undefined ? known.filter((key) => written.has(key) && !alive.has(key) && !(key in loose)) : [],
     lines: Object.fromEntries(known.map((key) => [key, Math.max(0, lines.get(key) ?? 0)])),
     lanes: placed,
   };
+}
+
+/** What a file that belongs to no part is, by its name. */
+function restOf(path: string): { id: string; kind: Kind } {
+  if (/\.(md|mdx|txt|rst|adoc)$|(^|\/)(LICENSE|NOTICE)$/i.test(path)) return { id: 'docs', kind: 'asset' };
+  if (isCode(path)) return { id: 'shared', kind: 'rules' };
+  if (/\.(png|jpe?g|gif|svg|webp|avif|ico|mp[34]|mov|webm|wav|ogg|woff2?|ttf|otf|pdf|glb|gltf)$/i.test(path)) return { id: 'files', kind: 'asset' };
+  return { id: 'settings', kind: 'tool' };
+}
+
+/** Gives docs, settings and other files between the parts an island of their own. They are the same on every map, so it stays put. */
+function addRest(atlas: Atlas, base: ReadonlyMap<string, number>, lanes: Lane[], rules: Rule[], count: (key: string, n: number) => void): void {
+  let id = PROJECT;
+  for (let n = 2; atlas.domains.some((d) => d.id === id); n++) id = `${PROJECT}-${n}`;
+  const items = new Map<string, Item>();
+  const put = (path: string): string => {
+    const rest = restOf(path);
+    const key = `${id}.${rest.id}`;
+    if (!items.has(key)) items.set(key, { ...rest, key, domain: id, paths: [] });
+    return key;
+  };
+  // Written by tools, and longer than anything people write.
+  const written = (path: string) => !/(^|[/.-])lock(\.\w+)?$|\.(lock|snap|csv|jsonl?)$/i.test(path);
+  const inside = rules.filter((r) => r.symbol);
+  for (const [path, n] of base) {
+    if (isCode(path) || ownerOf(rules, path) || inside.some((r) => r.test.test(path))) continue;
+    const key = put(path);
+    if (written(path)) count(key, n);
+  }
+  for (const file of lanes.flatMap((lane) => lane.files)) {
+    if (file.items.length) continue;
+    const key = put(file.path);
+    file.items = [key];
+    if (written(file.path)) count(key, file.added - file.removed);
+  }
+  if (items.size) atlas.domains = [...atlas.domains, { id, items: [...items.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) }];
 }
 
 /** On a map that grows nothing is planned: a part whose code is gone everywhere is only there for the history. */

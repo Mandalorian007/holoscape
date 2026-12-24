@@ -26,7 +26,7 @@ export function drawLegend(element: HTMLElement, { atlas }: { atlas: Atlas }, ex
   const pictures = kindPictures(kinds, SIZE);
   const list = document.createElement('ul');
   const more = document.createElement('p');
-  const meanings = ['Taller: more code.', 'Glowing: being worked on.', 'A line takes the color of what it uses.']
+  const meanings = ['Taller: more code.', 'Moving: being worked on. Glowing: not committed yet.', 'A line takes the color of what it uses.']
     .concat(atlas.links.some((l) => l.type === 'event') ? ['Dashed: an event.'] : [], extra)
     .join(' ');
   for (const kind of kinds) {

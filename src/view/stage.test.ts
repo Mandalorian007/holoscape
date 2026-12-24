@@ -221,3 +221,30 @@ test('a higher speed only shortens the way there', () => {
 test('names come from ids', () => {
   expect(['item-name', 'a_b', 'web'].map(displayName)).toEqual(['Item name', 'A b', 'Web']);
 });
+
+test('an edit hops and rings out, and then all is still', () => {
+  const stage = settledStage();
+  const cart = stage.items.get('shop.cart')!;
+  const rest = cart.tall;
+  stage.pulse(['shop.cart', 'not.there']);
+  let highest = 0;
+  let frames = 0;
+  while (stage.running) {
+    stage.step(FRAME, film);
+    highest = Math.max(highest, cart.tall);
+    if (frames++ > 300) throw new Error('never settles');
+  }
+  expect(highest).toBeGreaterThan(rest + 0.1);
+  expect(cart.tall).toBe(rest);
+});
+
+test('machinery runs while someone works, and stops after', () => {
+  const stage = settledStage();
+  const set = (working: string[]) => stage.set(atlas, scene, film.motion, undefined, undefined, undefined, new Set(working));
+  set(['shop.cart']);
+  for (let i = 0; i < 600; i++) stage.step(FRAME, film);
+  expect([stage.running, stage.items.get('shop.cart')!.run, stage.items.get('bank.pay')!.run]).toEqual([true, 1, 0]);
+  set([]);
+  for (let i = 0; i < 600; i++) stage.step(FRAME, film);
+  expect(stage.running).toBe(false);
+});

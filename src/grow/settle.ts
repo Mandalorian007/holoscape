@@ -107,6 +107,62 @@ export function settle(map: Ground[], homeless: string[], mapped: ReadonlyMap<st
   return added;
 }
 
+/** Files side by side in one folder, from which on it is worth telling them apart. */
+const CROWD = 10;
+/** Lines that make a file in a crowded folder a part of its own. */
+const LARGE = 200;
+/** First words of file names that say nothing about what they share. */
+const VAGUE = /^(use|get|set|is|to|with|index|main|new|test|the)$/;
+
+/**
+ * Tells apart what lies in a crowded folder: its subfolders, files that start with the same word, and large files.
+ * What was told apart once stays so. Returns whether anything was added.
+ */
+export function split(map: Ground[], lines: ReadonlyMap<string, number>): boolean {
+  let added = false;
+  const before = rulesFor(map);
+  // Parts whose code is gone are not drawn, and take no room.
+  const holding = new Set([...lines.keys()].map((path) => ownerOf(before, path)));
+  for (const domain of map) {
+    let room = MOST_PARTS - domain.parts.filter((p) => holding.has(`${domain.id}.${p.id}`)).length;
+    for (const part of [...domain.parts]) {
+      for (const rule of [...part.paths]) {
+        if (room <= 0 || !part.fresh || !rule.endsWith('/*')) continue;
+        const folder = rule.slice(0, -1);
+        const rules = rulesFor(map);
+        const own = [...lines].filter(([path]) => path.startsWith(folder) && ownerOf(rules, path) === `${domain.id}.${part.id}`);
+        if (own.filter(([path]) => !path.slice(folder.length).includes('/')).length < CROWD) continue;
+        const groups = new Map<string, { id: string; files: number; lines: number; least: number }>();
+        const put = (path: string, id: string, n: number, least: number) => {
+          const group = groups.get(path) ?? { id, files: 0, lines: 0, least };
+          groups.set(path, { ...group, files: group.files + 1, lines: group.lines + n });
+        };
+        for (const [path, n] of own) {
+          const rest = path.slice(folder.length);
+          const inside = rest.indexOf('/');
+          if (inside > 0) {
+            put(`${folder}${rest.slice(0, inside)}/*`, nameOf(rest.slice(0, inside)), n, 3);
+            continue;
+          }
+          const word = /^[A-Za-z]{3,}?(?=s?[-_.])/.exec(rest)?.[0];
+          if (word && !VAGUE.test(word)) put(`${folder}${word}*`, nameOf(word), n, 2);
+          if (n >= LARGE) put(path, nameOf(rest), n, 1);
+        }
+        const found = [...groups].filter(([, g]) => g.files >= g.least).sort(([a, x], [b, y]) => y.files - x.files || y.lines - x.lines || (a < b ? -1 : 1));
+        for (const [path, { id }] of found) {
+          // A large file may have gone with its neighbors already.
+          const taken = domain.parts.some((p) => p.id === id || p.paths.some((q) => q !== rule && q.startsWith(folder) && path.startsWith(q.replace(/\/?\*$/, ''))));
+          if (taken || room <= 0) continue;
+          room--;
+          domain.parts.push({ id, kind: kindOf(path.replace('*', '')), paths: [path], fresh: true });
+          added = true;
+        }
+      }
+    }
+  }
+  return added;
+}
+
 /** Gives a domain one more path, on a part of its own while there is room. */
 function addTo(domain: Ground, id: string, kind: Kind, path: string): void {
   const same = domain.parts.find((p) => p.id === id);

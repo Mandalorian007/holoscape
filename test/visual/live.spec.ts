@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { assembleLive, type RawLane } from '../../src/live/assemble.ts';
 import type { Live } from '../../src/live/types.ts';
 import { madeUpReplay } from '../replay.ts';
-import { watch } from './watch.ts';
+import { idle, watch } from './watch.ts';
 
 const ATLAS = 'shop\n  page cart  app/cart/*\n  page wishes  app/wishes/*\n  db orders  db/*\nbank\n  api pay  pay/*\n\nshop.cart -> bank.pay\n';
 
@@ -27,6 +27,8 @@ function madeUpLive(cooled = 0): Live {
   });
 }
 
+/** The feed of these tests ends after its first words, so the page soon tries to connect again. */
+const NOW = /^(Live|Reconnecting)$/;
 const PHONE = { width: 390, height: 760 };
 const replay = madeUpReplay();
 
@@ -42,52 +44,57 @@ async function open(page: Page, baseURL: string | undefined, { live = madeUpLive
   );
   await page.setViewportSize(size);
   await page.goto(`/${path}?repo=my%20shop${layers && `&layers=${layers}`}`);
-  await expect(page.locator('#details h2')).toHaveText('3 worktrees');
+  await expect(page.locator('#state')).toHaveText(NOW);
 }
 
-test('shows who works where, and what is not on the map yet', async ({ page, baseURL }) => {
+/** Picks the part that a tag is about: it is straight below the tag. */
+async function pick(page: Page, file: string): Promise<void> {
+  const note = page.locator('#picture').getByText(file, { exact: true });
+  await expect(note).toBeVisible();
+  await expect(page.locator('#subject')).toContainText('changed');
+  await idle(page);
+  const beam = (await note.locator('xpath=..').locator('i').boundingBox())!;
+  await page.mouse.click(beam.x + 1, beam.y + beam.height + 22);
+}
+
+test('open work happens on the map, one edit after another, with nothing beside it', async ({ page, baseURL }) => {
   await open(page, baseURL);
   await expect(page).toHaveTitle('My Shop · Holoscape');
-  await expect(page.locator('.lane .title b')).toHaveText(['photos', 'refunds', 'main']);
+  await expect(page.locator('#subject')).toHaveText('New: upload.ts +30 on photos');
+  await expect(page.locator('#picture')).toContainText('upload.ts');
+  await expect(page.locator('#subject')).toHaveText('Edited: cart/page.tsx +12 −3 on photos');
+  await expect(page.locator('#picture')).toContainText('cart/page.tsx');
   await expect(page.locator('#subject')).toContainText('app/cart/page.tsx changed');
   await expect(page.locator('canvas').first()).toHaveAttribute('aria-label', 'Architecture map: 2 domains, 5 items');
-  await expect(page.locator('#picture')).toContainText('cart/page.tsx');
+  await expect(page.locator('#details')).toBeHidden();
   await expect(page.locator('#injected')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'app/photos/upload.ts' }).click();
+  await button(page, 'Replay work').click();
+  await expect(page.locator('#picture')).not.toContainText('cart/page.tsx');
+  await expect(page.locator('#subject')).toHaveText('Edited: cart/page.tsx +12 −3 on photos');
+
+  await pick(page, 'upload.ts');
   await expect(page.locator('#details h2')).toHaveText('Photos');
   await expect(page.locator('#details code')).toHaveText('page photos  app/photos/*');
-  await page.getByRole('button', { name: 'Close details' }).click();
-  await expect(page.locator('.lane')).toHaveCount(3);
+  await button(page, 'Close details').click();
+  await expect(page.locator('#details')).toBeHidden();
 });
 
-test('one worktree can be watched alone', async ({ page, baseURL }) => {
+test('with reduced motion all work is there at once', async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, baseURL);
-  const photos = page.locator('.lane .title', { hasText: 'photos' });
-  await photos.click();
-  await expect(photos).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('button.file')).toHaveCount(2);
-  await photos.click();
-  await expect(page.locator('button.file')).toHaveCount(3);
+  await expect(page.locator('#picture')).toContainText('cart/page.tsx');
+  await expect(page.locator('#picture')).toContainText('upload.ts');
+  await page.keyboard.press('Home');
+  await expect(page.locator('#state')).toBeHidden();
+  await button(page, 'Go to now').click();
+  await expect(page.locator('#picture')).toContainText('cart/page.tsx');
 });
 
-test('old work is folded away', async ({ page, baseURL }) => {
+test('old work is not played', async ({ page, baseURL }) => {
   await open(page, baseURL, { live: madeUpLive(90_000_000) });
   await expect(page.locator('#subject')).toHaveText(/^Quiet\./);
-  await expect(page.locator('button.file')).toHaveCount(0);
-  await page.getByRole('button', { name: '2 files untouched for over a day' }).click();
-  await expect(page.locator('button.file')).toHaveCount(2);
-});
-
-test('a phone gets the list below the map, folded up while the timeline is there', async ({ page, baseURL }) => {
-  await open(page, baseURL, { size: PHONE });
-  const [map, list] = await Promise.all([page.locator('#free').boundingBox(), page.locator('#details').boundingBox()]);
-  expect(map!.height).toBeGreaterThan(300);
-  expect(list!.y).toBeGreaterThanOrEqual(map!.y + map!.height);
-  await expect(page.locator('.lane').first()).toBeHidden();
-  await page.getByRole('button', { name: 'Show', exact: true }).click();
-  await expect(page.locator('.lane').first()).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(button(page, 'Replay work')).toBeHidden();
 });
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -106,7 +113,6 @@ test('the timeline ends at now, and leads back to it', async ({ page, baseURL })
   await expect(page.locator('#details')).toBeHidden();
   await expect(page.locator('#picture')).not.toContainText('cart/page.tsx');
   await button(page, 'Go to now').click();
-  await expect(page.locator('.lane')).toHaveCount(3);
   await expect(page.locator('#picture')).toContainText('cart/page.tsx');
 
   // Playing runs from the start into the present.
@@ -114,7 +120,7 @@ test('the timeline ends at now, and leads back to it', async ({ page, baseURL })
   await button(page, 'Play').click();
   await expect(page.locator('#state')).toBeHidden();
   await expect(page.locator('#state')).toBeVisible();
-  await expect(page.locator('.lane')).toHaveCount(3);
+  await expect(page.locator('#picture')).toContainText('cart/page.tsx');
   await expect(button(page, 'Play')).toBeVisible();
 });
 
@@ -123,7 +129,9 @@ for (const [name, size] of Object.entries({ laptop: { width: 1440, height: 900 }
     await open(page, baseURL, { size });
     for (const moment of ['now', 'past']) {
       if (moment === 'past') await page.keyboard.press('Home');
-      const parts = ['#when', '#subject', '#free', '#layers', '#key', '#marks', '#scrubber', '#now', '#play', '#save', '#speeds', ...(moment === 'now' ? ['#details'] : [])];
+      // Hidden, it would have no box to compare.
+      else await expect(button(page, 'Replay work')).toBeVisible();
+      const parts = ['#when', '#subject', '#free', '#layers', '#key', '#marks', '#scrubber', '#now', '#play', '#save', '#speeds', ...(moment === 'now' ? ['#again'] : [])];
       const boxes = await Promise.all(parts.map(async (part) => ({ part, ...(await page.locator(part).boundingBox())! })));
       for (const a of boxes) {
         expect(a.x, a.part).toBeGreaterThanOrEqual(0);
@@ -145,7 +153,7 @@ for (const [name, size] of Object.entries({ laptop: { width: 1440, height: 900 }
 
 test('a part shows its open work, and what was done before', async ({ page, baseURL }) => {
   await open(page, baseURL);
-  await page.getByRole('button', { name: /^app\/cart\/page\.tsx/ }).click();
+  await pick(page, 'cart/page.tsx');
   const details = page.locator('#details');
   await expect(details.locator('h2')).toHaveText('Cart');
   await expect(details).toContainText('Before that');
@@ -160,9 +168,9 @@ test('each layer can be switched off, and the choice is kept', async ({ page, ba
   const [history, live] = [button(page, 'History'), button(page, 'Live')];
   await history.click();
   await expect(page.locator('footer')).toBeHidden();
-  await expect(page.locator('.lane')).toHaveCount(3);
+  await expect(page.locator('#state')).toHaveText(NOW);
   await page.reload();
-  await expect(page.locator('.lane')).toHaveCount(3);
+  await expect(page.locator('#state')).toHaveText(NOW);
   await expect(page.locator('footer')).toBeHidden();
 
   // The last one going off brings the other back.
@@ -174,7 +182,7 @@ test('each layer can be switched off, and the choice is kept', async ({ page, ba
   await expect(page.locator('#details')).toBeHidden();
   await expect(button(page, 'Go to now')).toBeHidden();
   await live.click();
-  await expect(page.locator('.lane')).toHaveCount(3);
+  await expect(page.locator('#state')).toHaveText(NOW);
   await expect(history).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -192,11 +200,12 @@ test('without open work the map has the room', async ({ page, baseURL }) => {
 
 test('a link to Live from before still leads there', async ({ page, baseURL }) => {
   await open(page, baseURL, { path: 'live.html' });
-  await expect(page.locator('.lane')).toHaveCount(3);
+  await expect(page.locator('#state')).toHaveText(NOW);
   await expect(page.locator('footer')).toBeHidden();
 });
 
 test('new names reach the map and what is picked, and the replay is fetched again', async ({ page, baseURL }) => {
+  await watch({ page, baseURL });
   // The feed is played by hand, one event at a time.
   await page.addInitScript(() => {
     class Feed extends EventTarget {
@@ -221,7 +230,7 @@ test('new names reach the map and what is picked, and the replay is fetched agai
   const say = (event: string, data: unknown) => page.evaluate(([e, d]) => (window as unknown as { say: (e: unknown, d: unknown) => void }).say(e, d), [event, data] as const);
   await say('hello', { title: 'X', steps: 10 });
   await say('live', live);
-  await page.getByRole('button', { name: /^app\/cart\/page\.tsx/ }).click();
+  await pick(page, 'cart/page.tsx');
   await expect(page.locator('#details h2')).toHaveText('Cart');
 
   const text = JSON.stringify(live).replaceAll('shop.cart', 'shop.basket').replaceAll('"id":"cart"', '"id":"basket"');

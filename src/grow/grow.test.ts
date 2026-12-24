@@ -30,6 +30,19 @@ test('new folders start domains, and later ones join what surrounds them', () =>
   expect(keys(map)).toEqual(['pay.core', 'shop.cart', 'shop.orders', 'shop.gifts', 'mail.core']);
 });
 
+test('a crowded folder is told apart, without a line lost', async () => {
+  const names = ['report-a', 'reports', 'pty-relay', 'pty-bridge', 'one', 'two', 'three', 'four', 'five'];
+  const early = names.map((n) => `src/server/${n}.ts`);
+  const { map, steps, moments } = await grow([commit(0, ...early), commit(1, 'src/server/six.ts'), commit(2, 'src/server/report-b.ts')], blobs);
+  expect(keys(map)).toEqual(['server.core', 'server.pty', 'server.report']);
+  expect(moments.map((m) => m.from)).toEqual([0, 1]);
+  const lines = new Map<string, number>();
+  for (const [key, , added, removed] of steps.flatMap((s) => s.changes)) lines.set(key, (lines.get(key) ?? 0) + added - removed);
+  expect(Object.fromEntries(lines)).toEqual({ 'server.core': 60, 'server.report': 30, 'server.pty': 20 });
+  // Whoever names the map does this better.
+  expect(keys((await grow([commit(0, ...early, 'src/server/six.ts')], blobs, { name: async () => 'later' })).map)).toEqual(['server.core']);
+});
+
 test('a folder that moves takes its part along', async () => {
   const { map, code } = await grow([commit(0, 'packages/engine/src/net/a.ts', 'packages/engine/src/net/b.ts'), commit(1, 'packages/engine/src/net/a.ts > src/net/a.ts', 'packages/engine/src/net/b.ts > src/net/b.ts')], blobs);
   expect(map).toHaveLength(1);

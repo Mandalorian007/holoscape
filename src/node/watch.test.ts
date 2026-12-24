@@ -46,12 +46,12 @@ afterEach(() => {
 test('uncommitted work shows up while it happens and settles with the commit', async () => {
   follow();
   expect((await until(() => true)).lanes).toMatchObject([{ id: 'shop', name: 'main', main: true, files: [] }]);
-  expect(latest!.lines).toEqual({ 'shop.cart': 6, 'shop.orders': 1 });
+  expect(latest!.lines).toEqual({ 'shop.cart': 6, 'shop.orders': 1, 'project.settings': 4 });
   appendFileSync(join(repo, 'app/cart.ts'), 'three\n');
   put('node_modules/x/index.js', 'x');
   put('.env.local', 'SECRET=1\nMORE=2\n');
   await until((l) => l.lanes[0]!.files.length === 2);
-  expect(facts(latest!).sort()).toEqual([['.env.local', 'A', 0, 0, false, undefined], ['app/cart.ts', 'M', 1, 0, false, 'shop.cart']]);
+  expect(facts(latest!).sort()).toEqual([['.env.local', 'A', 0, 0, false, 'project.settings'], ['app/cart.ts', 'M', 1, 0, false, 'shop.cart']]);
   // Git says the same about a file that is saved again.
   appendFileSync(join(repo, 'app/cart.ts'), 'four\n');
   await until((l) => l.lanes[0]!.files.some((f) => f.added === 2));
@@ -68,7 +68,7 @@ test('uncommitted work shows up while it happens and settles with the commit', a
   git('commit', '-qam', 'More');
   const done = await until((l) => !l.lanes[0]!.files.length);
   expect(done.lanes[0]!.head.subject).toBe('More');
-  expect(done.lines).toEqual({ 'shop.cart': 8, 'shop.orders': 0 });
+  expect(done.lines).toEqual({ 'shop.cart': 8, 'shop.orders': 0, 'project.settings': 4 });
   expect(done.planned).toEqual(['shop.orders']);
 }, 20_000);
 

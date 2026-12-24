@@ -32,6 +32,8 @@ export interface Update {
   scene: Scene;
   /** How busy each item is, 0 to 1, by key. A busy item glows, and settles as the number falls. */
   activity?: ReadonlyMap<string, number>;
+  /** Items that someone is working on right now, by key. Their machinery runs, and light runs out along their lines. */
+  working?: ReadonlySet<string>;
   /** How large each item is, 0 to 1, by key. Larger ones stand taller. */
   sizes?: ReadonlyMap<string, number>;
   /** Parts and domains that only changed their name or group: what each was called before. They move instead of leaving and coming back. */
@@ -51,6 +53,8 @@ export interface View {
   update(next: Update): void;
   /** Files being edited, most important first. Replaces the ones on show. */
   note(notes: Note[]): void;
+  /** Something just happened in these items: they hop, and it rings out around them. */
+  pulse(keys: Iterable<string>): void;
   /** Lights an item or island and what it connects to. */
   select(key: string | null): void;
   /** True while the camera keeps the whole map in view by itself. Zooming or moving the map pauses that. */
@@ -129,7 +133,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
       camera.step(1e6, theme.motion.camera * speed);
     } else {
       const staged = stage.step(dt, theme, speed);
-      moving = camera.step(dt, theme.motion.camera * speed) || staged;
+      moving = camera.step(dt, theme.motion.camera * speed) || staged || stage.running;
     }
     draw();
     last = moving ? now : 0;
@@ -317,7 +321,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
         const now = Object.keys(renamed).find((key) => renamed[key] === domain);
         if (now && selected && !selected.startsWith('outside.')) selected = part ? `${now}#${part}` : now;
       }
-      stage.set(atlas, scene, theme.motion, next.activity, next.sizes, next.ghosts);
+      stage.set(atlas, scene, theme.motion, next.activity, next.sizes, next.ghosts, next.working);
       camera.headroom = next.sizes ? RISE * 0.7 : 0;
       camera.frame(next.frame ?? scene.islands);
       const domains = new Set(scene.islands.map((i) => i.domain).filter((d) => d !== 'outside')).size;
@@ -333,6 +337,13 @@ export function mount(element: HTMLElement, options: MountOptions = {}): View {
     note(next) {
       if (JSON.stringify(next) === JSON.stringify(notes)) return;
       notes = next;
+      invalidate();
+    },
+    pulse(keys) {
+      if (calm.matches) return;
+      const list = [...keys];
+      stage.pulse(list);
+      labels.flash(list);
       invalidate();
     },
     select,

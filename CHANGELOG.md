@@ -2,6 +2,15 @@
 
 Before 1.0, a change that breaks callers raises the middle number.
 
+## 0.2.0
+
+- Live work plays out on the map, edit by edit, like the history. The edited part hops, a ring runs out from it, and its machinery runs while someone works on it. "Replay work" shows it again.
+- The list of worktrees beside the map is gone. Picking a part still shows the work in it.
+- Documents, settings and other files outside the map's parts have a place in live work: an island called Project.
+- With `--no-ai`, a crowded folder is told apart into several parts instead of being a single one.
+- A part that stands for its whole folder is called by the folder's name instead of "Core".
+- For your own page: `playback()`, `view.pulse(keys)` and `working` in `view.update`.
+
 ## 0.1.1
 
 - The licenses of the bundled code open as text in the browser, at `/licenses.txt`.

@@ -216,28 +216,8 @@ body:not(.history) footer {
   padding: 6px 0 10px;
   border-top: 1px solid #16273a;
 }
-#details .lane > .title {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  width: calc(100% + 16px);
-  min-height: 36px;
-  margin-inline: -8px;
-  padding: 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: #fff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-#details .lane > .title:hover,
 #details button.file:hover {
   background: #15293d;
-}
-#details .lane > .title[aria-pressed='true'] {
-  background: #23415f;
 }
 #details .lane b {
   flex: 1;
@@ -256,10 +236,6 @@ body:not(.history) footer {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-#details button.file:disabled {
-  color: inherit;
-  cursor: default;
 }
 #details .fresh .name {
   color: #ffc46b;
@@ -288,20 +264,6 @@ body:not(.history) footer {
   color: #fff;
   overflow-wrap: anywhere;
   user-select: all;
-}
-#details .fold {
-  width: 100%;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #8fd0ff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-#details .unfold {
-  display: none;
 }
 #saving {
   grid-area: saving;
@@ -539,28 +501,9 @@ canvas#chart {
     height: 40px;
   }
 }
-/* On a small screen the list of work folds up, to leave the map its room. */
 @media (max-width: 759px) and (min-height: 481px) {
   .now #details {
     height: 34dvh;
-  }
-  .now #details.folded {
-    height: auto;
-    padding-bottom: 0;
-  }
-  #details.folded > :not(header) {
-    display: none;
-  }
-  #details .unfold {
-    display: block;
-    height: 44px;
-    margin: -8px -8px -8px 0;
-    padding: 0 8px;
-    border: 0;
-    background: none;
-    color: #8fd0ff;
-    font: inherit;
-    cursor: pointer;
   }
   #state {
     font-size: 22px;

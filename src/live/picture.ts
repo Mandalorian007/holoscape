@@ -8,6 +8,8 @@ import type { Lane, Live, LiveFile } from './types.ts';
 const COOLING = 40_000;
 /** Work that has not been touched for this long is waiting, not going on. */
 export const RECENT = 90_000;
+/** A part keeps running this long after an edit. */
+const RUNNING = 45_000;
 /** Work this old was left lying. It does not compete with what goes on today. */
 export const STALE = 86_400_000;
 /** What is left of the glow once it has cooled down. Uncommitted work stays clearly lit. */
@@ -51,10 +53,12 @@ export function livePictures({ lock, shape }: LiveOptions = {}): (live: Live, no
     }
     const lanes = live.lanes.filter((l) => lane === undefined || l.id === lane);
     const activity = new Map<string, number>();
+    const working = new Set<string>();
     const edits = new Map<string, { file: LiveFile; lane: Lane }[]>();
     for (const lane of lanes) {
       for (const file of lane.files) {
         for (const key of file.items) {
+          if (!file.committed && now - file.at < RUNNING) working.add(key);
           activity.set(key, Math.max(activity.get(key) ?? 0, glowOf(file, now)));
           edits.set(key, [...(edits.get(key) ?? []), { file, lane }]);
         }
@@ -78,6 +82,7 @@ export function livePictures({ lock, shape }: LiveOptions = {}): (live: Live, no
         ...(renamed && { renamed }),
         scene,
         activity,
+        working,
         sizes: new Map(Object.entries(live.lines).map(([key, n]) => [key, Math.sqrt(n / largest)])),
         ghosts: new Set(live.planned),
       },
