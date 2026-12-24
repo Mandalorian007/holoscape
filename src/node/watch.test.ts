@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Live } from '../live/types.ts';
-import { watchRepo, type Watcher } from './watch.ts';
+import { insideRepo, watchRepo, type Watcher } from './watch.ts';
 
 let away: string;
 let repo: string;
@@ -99,4 +99,48 @@ test('watching writes nothing to the repo', async () => {
   follow();
   await until((l) => l.lanes[0]!.files.length === 1);
   expect(execFileSync('shasum', [join(repo, '.git/index')]).toString()).toBe(index);
+});
+
+test('a link is followed within the repo, and never out of it or to a secret', async () => {
+  writeFileSync(join(away, 'key'), 'a\nb\nc\n');
+  put('.env', 'SECRET=1\nMORE=2\n');
+  put('app/.env.local', 'SECRET=1\n');
+  const links = { outside: join(away, 'key'), up: '../../key', secret: '../.env', capitals: '../.ENV', local: '.env.local', git: '../.git/config', folder: '..', gone: 'nothing.ts', inside: 'cart.ts' };
+  for (const [name, to] of Object.entries(links)) symlinkSync(to, join(repo, `app/${name}.ts`));
+  symlinkSync(away, join(repo, 'app/away'));
+  expect(Object.keys(links).filter((name) => insideRepo(repo, `app/${name}.ts`))).toEqual(['inside']);
+  expect(['app/away/key', '../key', '.env', '.git/config'].map((path) => insideRepo(repo, path))).toEqual([undefined, undefined, undefined, undefined]);
+  // The repo itself may be reached by a link.
+  symlinkSync(repo, join(away, 'same'));
+  expect(insideRepo(join(away, 'same'), 'app/cart.ts')).toBe(join(repo, 'app/cart.ts'));
+
+  follow();
+  await until((l) => l.lanes[0]!.files.length >= 10);
+  const added = Object.fromEntries(latest!.lanes[0]!.files.map((f) => [f.path, f.added]));
+  expect(Object.keys(links).filter((name) => added[`app/${name}.ts`] !== 0)).toEqual(['inside']);
+  expect(added['app/inside.ts']).toBe(2);
+});
+
+test('a map that is a link counts only when it leads to a file of the repo', async () => {
+  const domains = () => latest?.atlas.domains.map((d) => d.id);
+  rmSync(join(repo, 'holoscape.atlas'));
+  put('db/map.atlas', 'mine\n  page all  app/*\n');
+  symlinkSync('db/map.atlas', join(repo, 'holoscape.atlas'));
+  git('add', '.');
+  git('commit', '-qm', 'Link the map');
+  follow();
+  await until(() => true);
+  expect(domains()).toContain('mine');
+  watcher!.close();
+
+  writeFileSync(join(away, 'other.atlas'), 'stolen\n  page all  app/*\n');
+  rmSync(join(repo, 'holoscape.atlas'));
+  symlinkSync(join(away, 'other.atlas'), join(repo, 'holoscape.atlas'));
+  git('add', '.');
+  git('commit', '-qm', 'Link it elsewhere');
+  latest = undefined;
+  follow();
+  await until(() => true);
+  // Folders name the map, as in any repo without one.
+  expect(domains()).toEqual(['shop', 'db', 'project']);
 });

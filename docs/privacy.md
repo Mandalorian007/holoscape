@@ -28,11 +28,11 @@ To send nothing at all:
 holoscape add ../shop --no-ai
 ```
 
-Holoscape remembers this for the repo, and Live keeps to it.
+Holoscape remembers this for the repo, and Live keeps to it. If you delete a map from the library while Live follows its repo, Live makes it again without names.
 
 ## Before you share
 
 - A **replay file** holds file paths, commit subjects, commit ids, dates and the map. It holds no code and no names or addresses of authors, unless a subject or path mentions them.
 - A **video** shows the same.
-- The **live view** sends paths, line counts, branch names and the last commit subject to the browser, also of files you have not committed. It sends no code, and never opens `.env*` files.
+- The **live view** sends paths, line counts, branch names and the last commit subject to the browser, also of files you have not committed. It sends no code, and never opens `.env*` files. It does not follow links that lead out of the repo.
 - `holoscape open` listens on `127.0.0.1`, so other machines cannot reach it. It has no password: think twice before you put a proxy in front of it.

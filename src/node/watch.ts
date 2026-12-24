@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { LOCK_FILE, mainBranch } from '../history/history.ts';
 import { assembleLive, type RawLane } from '../live/assemble.ts';
 import type { Live, Places } from '../live/types.ts';
@@ -135,12 +135,25 @@ function changedAt(root: string, path: string): { at: number; size: number } {
   }
 }
 
-const secret = (path: string) => /(^|\/)\.env/.test(path);
+// Many disks take `.ENV` for `.env`.
+const secret = (path: string) => /(^|\/)\.env/i.test(path);
+
+/** Where a file of the repo really is. Nothing for one that is not there, is secret, or is a link out of the repo or to a secret. */
+export function insideRepo(root: string, path: string): string | undefined {
+  try {
+    const real = realpathSync(join(root, path));
+    const within = relative(realpathSync(root), real).split(sep).join('/');
+    const outside = /^\.\.(\/|$)/.test(within) || isAbsolute(within);
+    return outside || /(^|\/)\.git(\/|$)/i.test(within) || secret(within) || secret(path) || !statSync(real).isFile() ? undefined : real;
+  } catch {
+    return undefined;
+  }
+}
 
 function textAt(root: string, path: string): string | undefined {
   try {
-    if (secret(path) || statSync(join(root, path)).size > LARGEST) return undefined;
-    return readFileSync(join(root, path), 'utf8');
+    const real = insideRepo(root, path);
+    return real === undefined || statSync(real).size > LARGEST ? undefined : readFileSync(real, 'utf8');
   } catch {
     return undefined;
   }
@@ -169,7 +182,9 @@ async function baseOf(repo: string, branch: string, oid: string): Promise<Base> 
   const at = Number(await git(repo, ['log', '-1', '--format=%ct', oid])) * 1000;
   const files = new Map(readDifferences(out).map((f) => [f.path, f.added]));
   const texts = new Map<string, string | undefined>();
-  const atlas = files.has(REPO_MAP) ? await git(repo, ['show', `${oid}:${REPO_MAP}`]) : undefined;
+  // Of a link, git only knows where it leads. The worktrees follow it.
+  const plain = files.has(REPO_MAP) && (await git(repo, ['ls-tree', '--full-tree', oid, '--', REPO_MAP])).startsWith('100');
+  const atlas = plain ? await git(repo, ['show', `${oid}:${REPO_MAP}`]) : undefined;
   return { oid, branch, at, files, texts, read: (path) => texts.get(path), ...(atlas !== undefined && { atlas }) };
 }
 

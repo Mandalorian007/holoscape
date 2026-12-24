@@ -1,6 +1,9 @@
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import type { Live } from '../live/types.ts';
-import { followRepo } from './live.ts';
+import { addRepo } from './library.ts';
+import { followRepo, lastEdit } from './live.ts';
 import { ORDERED, shop } from './testing.ts';
 
 test('live work is drawn on the map, which follows the commits and puts itself in order', async () => {
@@ -31,3 +34,47 @@ test('live work is drawn on the map, which follows the commits and puts itself i
   expect(domains()).toEqual(['mail', 'money', 'store']);
   expect(asked()).toBe(1);
 }, 30_000);
+
+test('a map that Claude named keeps growing with names, and one that is gone starts over without', async () => {
+  const { repo, home, put, commit, claude, asked, domains, clean } = shop();
+  onTestFinished(clean);
+  claude(ORDERED);
+  await addRepo(repo, { home, model: 'sonnet' });
+  expect(asked()).toBe(1);
+  let histories = 0;
+  let trouble: Error | undefined;
+  const history = async (n: number) => {
+    for (let i = 0; i < 400 && histories < n && !trouble; i++) await new Promise((done) => setTimeout(done, 50));
+    expect([trouble, histories]).toEqual([undefined, n]);
+  };
+  const start = () => followRepo(repo, { home, onChange: () => {}, onHistory: () => histories++, onError: (e) => (trouble = e) });
+  let follower = start();
+  onTestFinished(() => follower.close());
+  const about = () => JSON.parse(readFileSync(join(home, 'shop/about.json'), 'utf8')) as { grows: object };
+
+  put('src/pay/more.ts', 'export {};\n');
+  commit(0, 'More');
+  await history(1);
+  expect([about().grows, domains()]).toMatchObject([{ model: 'sonnet' }, ['money', 'store']]);
+
+  // Deleted while it is followed.
+  rmSync(join(home, 'shop'), { recursive: true });
+  put('src/pay/again.ts', 'export {};\n');
+  commit(0, 'Again');
+  await history(2);
+  expect([about().grows, domains(), asked()]).toEqual([{}, ['pay', 'shop'], 1]);
+  follower.close();
+
+  // Only what tells about the map is lost, before anyone follows it.
+  rmSync(join(home, 'shop/about.json'));
+  rmSync(join(home, 'shop/shop.atlas'));
+  follower = start();
+  await history(3);
+  expect([about().grows, domains(), asked()]).toEqual([{}, ['pay', 'shop'], 1]);
+}, 60_000);
+
+test('the last edit is found among any number of files', () => {
+  const files = Array.from({ length: 300_000 }, (_, at) => ({ at }));
+  expect(lastEdit({ lanes: [{ files }, { files: [] }] } as unknown as Live)).toBe(299_999);
+  expect(lastEdit({ lanes: [] })).toBe(0);
+});

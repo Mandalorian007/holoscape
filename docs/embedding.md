@@ -111,7 +111,7 @@ const follower = followRepo('../shop', {
 
 `send` stands for whatever connection you have to the page. `live` is the whole state as plain JSON, each time: the map, and for each worktree its branch, last commit and changed files. It holds paths and line counts, no code.
 
-`followRepo` adds the repo to the library if it is not there, and keeps its map and replay up to date with each commit.
+`followRepo` adds the repo to the library if it is not there, and keeps its map and replay up to date with each commit. A map that was there and is gone is made again by folders alone, unless you pass `model` or `ai: true`.
 
 In the browser:
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { Live, Places } from '../live/types.ts';
@@ -14,7 +14,7 @@ export interface FollowOptions {
   home?: string;
   /** Name in the library. The name of the repo's own folder when left out. */
   name?: string;
-  /** Claude model that names the map, for a repo that is new to the library or to use another from now on. */
+  /** Claude model that names the map, for a repo that is new to the library or to use another from now on. A map that is gone from the library is made again without names, unless this or `ai` is given. */
   model?: string;
   /** `false` lets the map go by folders alone. Nothing is sent anywhere. */
   ai?: boolean;
@@ -70,6 +70,18 @@ export function followRepo(where: string, options: FollowOptions): Follower {
   const at = (file: string) => join(home, name, file);
   const choice: AddOptions = { ...(options.model !== undefined && { model: options.model }), ...(options.ai !== undefined && { ai: options.ai }) };
 
+  /** Whether the library never had this repo. Only then does following it ask for names. */
+  let isNew = !existsSync(join(home, name));
+  /** Who names the map: as asked here, or else as before. A map that is gone starts over without names, since nobody asked for them again. */
+  function naming(): AddOptions {
+    if (isNew || Object.keys(choice).length) return choice;
+    try {
+      const { grows } = JSON.parse(readFileSync(at('about.json'), 'utf8')) as About;
+      if (grows?.model !== undefined) return { model: grows.model };
+    } catch {} // Gone, or cut short.
+    return { ai: false };
+  }
+
   let changed = 0;
   let map: (WatchedMap & { about: About; tip: string }) | undefined;
   /** The map in the library. Read again when it is a new one. */
@@ -96,9 +108,10 @@ export function followRepo(where: string, options: FollowOptions): Follower {
     const live = watcher.latest();
     if (closed || busy || !live) return;
     const known = mapNow();
+    if (known) isNew = false;
     const now = Date.now();
     const behind = !known || !live.main.hash.startsWith(known.tip);
-    const edited = Math.max(0, ...live.lanes.flatMap((l) => l.files.map((f) => f.at)));
+    const edited = lastEdit(live);
     const calm = now - edited > STILL || now - live.main.at > LONG;
     const next = known?.about.grows?.next;
     const due = calm && next !== undefined && now >= Date.parse(next);
@@ -109,7 +122,7 @@ export function followRepo(where: string, options: FollowOptions): Follower {
     tried = `${live.main.hash} ${behind}`;
     wait = now + AGAIN;
     try {
-      const { about, trouble } = await bringUpToDate(repo, { home, name, ...choice, ...(!calm && { until: new Date(live.main.at).toISOString() }) }, say);
+      const { about, trouble } = await bringUpToDate(repo, { home, name, ...naming(), ...(!calm && { until: new Date(live.main.at).toISOString() }) }, say);
       if (trouble) say(`The map could not be put in order: ${trouble}`);
       if (!closed) onHistory(about);
     } catch (error) {
@@ -127,6 +140,13 @@ export function followRepo(where: string, options: FollowOptions): Follower {
       watcher.close();
     },
   };
+}
+
+/** When a file was last edited. There can be more files than a call takes arguments. */
+export function lastEdit({ lanes }: Pick<Live, 'lanes'>): number {
+  let last = 0;
+  for (const { files } of lanes) for (const { at } of files) last = Math.max(last, at);
+  return last;
 }
 
 function placesOf(wide: Replay, tall: Replay): Places {

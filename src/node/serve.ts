@@ -34,6 +34,18 @@ interface Page {
 }
 const pageOf = (name: string, plain: Buffer): Page => ({ plain, zipped: gzipSync(plain), type: TYPES[extname(name)] ?? 'application/octet-stream' });
 
+/** How much may wait for a visitor that does not read, in bytes. */
+const WAITING = 2 ** 25;
+
+/** Sends an event to every visitor. One that stopped reading is cut off, and comes back by itself when it can. */
+export function tell(to: Iterable<ServerResponse>, event: string, what: unknown): void {
+  const words = `event: ${event}\ndata: ${JSON.stringify(what)}\n\n`;
+  for (const visitor of to) {
+    if (visitor.writableLength > WAITING) visitor.destroy();
+    else visitor.write(words);
+  }
+}
+
 /**
  * Serves the library to this machine only, on 127.0.0.1. Resolves once it can be visited.
  * A replay that is added or rebuilt shows up by itself.
@@ -79,9 +91,6 @@ export async function serve({ port = 0, home = defaultHome() }: ServeOptions = {
     leaving?: NodeJS.Timeout;
   }
   const watched = new Map<string, Watched>();
-  const tell = (to: Iterable<ServerResponse>, event: string, what: unknown) => {
-    for (const visitor of to) visitor.write(`event: ${event}\ndata: ${JSON.stringify(what)}\n\n`);
-  };
 
   function follow(name: string, repo: string, visitor: ServerResponse): void {
     visitor.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });

@@ -2,6 +2,13 @@
 
 Before 1.0, a change that breaks callers raises the middle number.
 
+## 0.2.1
+
+- **Security:** the live view and `holoscape add` no longer read files through links that lead out of the repo, into `.git` or to an `.env*` file. Before, a repo with such a link could have its target read: for its number of lines, for the parts it defines, or as the map if `holoscape.atlas` was the link. Links within the repo still work.
+- **Privacy:** when the map of a followed repo is gone from the library, it is made again by folders alone. Before, Claude was asked to name it anew. `holoscape add --model=opus` brings the names back.
+- A page that stops reading the live view is cut off once 32 MB wait for it, instead of filling the memory. It connects again by itself.
+- Live work with a very large number of edited files no longer stops the map from following the commits.
+
 ## 0.2.0
 
 - Live work plays out on the map, edit by edit, like the history. The edited part hops, a ring runs out from it, and its machinery runs while someone works on it. "Replay work" shows it again.

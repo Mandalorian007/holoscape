@@ -8,7 +8,7 @@ import type { About, Replay } from '../replay/types.ts';
 import { put } from './files.ts';
 import { growRepo, wordsOf } from './grow.ts';
 import { titleOf } from './names.ts';
-import { REPO_MAP } from './watch.ts';
+import { insideRepo, REPO_MAP } from './watch.ts';
 
 export interface AddOptions {
   /** Folder that holds the library. `defaultHome()` when left out. */
@@ -89,9 +89,9 @@ export async function addRepo(where: string, options: AddOptions = {}): Promise<
     throw new Error(`The library already has a "${name}", from ${source}. Pick another name for this one, or give the same name if the repo has moved.`);
   }
 
-  const own = join(repo, REPO_MAP);
-  if (redraw && options.map === undefined && existsSync(own)) throw new Error(`This repo keeps its own map. Edit ${own}, or delete it to let the map grow by itself`);
-  const from = options.map ?? (existsSync(own) ? own : undefined);
+  const own = insideRepo(repo, REPO_MAP);
+  if (redraw && options.map === undefined && own !== undefined) throw new Error(`This repo keeps its own map. Edit ${own}, or delete it to let the map grow by itself`);
+  const from = options.map ?? own;
   if (options.retired !== undefined && from === undefined) throw new Error('A map of the parts that are gone goes with a map');
   const before = aboutIn(folder);
   const atlasFile = join(folder, `${name}.atlas`);

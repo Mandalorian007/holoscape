@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { addRepo } from './library.ts';
@@ -70,4 +70,17 @@ test('a small project whose files lie at the top still gets a map', async () => 
   git(0, 'init', '-q', '-b', 'main');
   commit(100, 'Small');
   expect(await addRepo(repo, { home, ai: false })).toMatchObject({ about: { domains: 1 }, placed: '100%' });
+});
+
+test('a map in the repo may be a link, but not one that leads out of it', async () => {
+  const own = join(repo, 'holoscape.atlas');
+  writeFileSync(join(away, 'my.atlas'), '# Mine\nall\n  page everything  src/*\n');
+  symlinkSync(join(away, 'my.atlas'), own);
+  expect(await addRepo(repo, { home, ai: false })).toMatchObject({ grows: true, about: { title: 'shop' } });
+  expect(await addRepo(repo, { home, ai: false, redraw: true })).toMatchObject({ grows: true });
+  expect(domains()).toEqual(['pay', 'shop']);
+  rmSync(own);
+  put('src/my.atlas', '# Ours\nall\n  page everything  src/*\n');
+  symlinkSync('src/my.atlas', own);
+  expect(await addRepo(repo, { home, ai: false })).toMatchObject({ grows: false, about: { title: 'Ours' } });
 });
