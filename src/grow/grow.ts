@@ -2,8 +2,8 @@ import type { Atlas, Link } from '../atlas/types.ts';
 import { MANIFEST } from '../history/assemble.ts';
 import { usesIn } from '../history/evidence.ts';
 import type { Commit } from '../history/history.ts';
-import type { Source, Tree } from '../history/imports.ts';
-import { isCode, ownerOf } from '../history/paths.ts';
+import { foldersOf, type Source, type Tree } from '../history/imports.ts';
+import { isCode, isTest, ownerOf } from '../history/paths.ts';
 import type { FileChange, ItemChange, Step } from '../replay/types.ts';
 import { bridge } from './links.ts';
 import { flat, follow, rulesFor, settle, split, type Ground } from './settle.ts';
@@ -106,12 +106,12 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
   const mapped = () => new Map([...owners].filter((e): e is [string, string] => !!e[1]));
   const codeFiles = () => [...files.keys()].filter(isCode);
 
-  /** Uses between parts. What a test uses says little about how the system hangs together. */
+  /** Uses between parts, without those of tests. */
   const flows = () => {
     const counts = new Map<string, number>();
     for (const [from, tos] of uses) {
       const a = owners.get(from);
-      if (!a || /(^|\/)(tests?|e2e|__tests__)\/|\.(test|spec)\./.test(from)) continue;
+      if (!a || isTest(from)) continue;
       for (const to of tos) {
         const b = owners.get(to);
         if (b && b !== a) counts.set(`${a}->${b}`, (counts.get(`${a}->${b}`) ?? 0) + 1);
@@ -175,6 +175,7 @@ export async function grow(commits: Commit[], blobs: ReadonlyMap<string, string>
     let manifests: Source[] | undefined;
     const tree: Tree = {
       get: (path) => (files.has(path) ? { path, text: read(path) ?? '' } : undefined),
+      folder: foldersOf(() => files.keys()),
       manifests: () => (manifests ??= [...files.keys()].filter((p) => MANIFEST.test(p)).map((path) => ({ path, text: read(path) ?? '' }))),
     };
     for (const path of edited) uses.set(path, []);

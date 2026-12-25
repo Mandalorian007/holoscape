@@ -1,6 +1,6 @@
 {
   "name": "holoscape",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "See your codebase as a living map, and replay how it was built.",
   "license": "MIT",
   "author": "Matthew Fontana",

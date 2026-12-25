@@ -39,7 +39,7 @@ Beside it, a second loop looks whether the map is behind. After a commit on the 
 | `src/site` | Library, player and atlas editor pages |
 | `src/node`, `src/cli.ts` | Library folder, asking Claude, watcher, server and command |
 
-Languages: the timeline and file tags work for any language. Finding bridges reads JavaScript and TypeScript (Vue, Svelte and Astro files too), Rust, Python, C and C++. In other languages a map that grows by itself has only the bridges Claude can tell from names, so few or none.
+Languages: the timeline and file tags work for any language. Finding bridges reads JavaScript and TypeScript (Vue, Svelte and Astro files too), Rust, Python, Go, C and C++. In other languages a map that grows by itself has only the bridges Claude can tell from names, so few or none.
 
 ![Holoscape's own map](images/holoscape.jpg)
 

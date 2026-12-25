@@ -6,7 +6,7 @@ import { stateAt } from '../replay/state.ts';
 import type { BridgeLife, FileChange, IslandLife, ItemChange, Proof, Replay, Span, Step } from '../replay/types.ts';
 import { findProof, routesOf, type Target } from './evidence.ts';
 import type { Commit } from './history.ts';
-import type { Source, Tree } from './imports.ts';
+import { foldersOf, type Source, type Tree } from './imports.ts';
 import { definition, isCode, ownerOf, rulesOf } from './paths.ts';
 
 export interface Input {
@@ -33,7 +33,7 @@ export interface Report {
 }
 
 /** Files that say what the names of packages stand for. */
-export const MANIFEST = /(^|\/)(package\.json|tsconfig[^/]*\.json|Cargo\.toml)$/;
+export const MANIFEST = /(^|\/)(package\.json|tsconfig[^/]*\.json|Cargo\.toml|go\.mod)$/;
 
 /** One file through all its names. */
 interface File {
@@ -156,6 +156,7 @@ export function assemble({ commits, blobs, atlas: text, retired = '', lock, shap
     let manifests: Source[] | undefined;
     const tree: Tree = {
       get: (path) => source(files.get(path)),
+      folder: foldersOf(() => files.keys()),
       manifests: () => (manifests ??= [...files.values()].filter((f) => MANIFEST.test(f.path)).map((f) => source(f)!)),
     };
     const sourcesOf = (key: string) => [...(itemsNow.get(key) ?? [])].map((f) => source(f)!);

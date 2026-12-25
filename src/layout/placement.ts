@@ -33,7 +33,7 @@ export function place(state: State, atlas: Atlas, shape = SHAPE): void {
   retire(state, nodes);
 
   if (!state.plots.size) placeAll(state, nodes, flows, shape);
-  for (const { id } of nodes) if (!state.plots.has(id)) restore(state, id) || addIsland(state, id, flows);
+  for (const { id } of nodes) if (!state.plots.has(id)) restore(state, id) || addIsland(state, id, flows, shape);
   const paved = pavedSlots(state);
   for (const node of nodes) placeItems(state, node, paved);
 }
@@ -202,12 +202,19 @@ function rowNear({ rows }: State, row: number): Row {
 
 const across = (state: State, { row, col }: Spot) => col + rowNear(state, row).shift / 2;
 
-function addIsland(state: State, id: string, flows: Flow[]): void {
+function addIsland(state: State, id: string, flows: Flow[], target: number): void {
   const at = new Map([...state.plots].filter(([k]) => partOf(k) === 1).map(([k, p]) => [k, { y: p.row, x: across(state, p) }]));
   const all = [...at.values()];
   const middle = (of: 'x' | 'y') => all.reduce((sum, p) => sum + p[of], 0) / Math.max(1, all.length);
   const [mx, my] = [middle('x'), middle('y')];
   const mine = flows.filter(([a, b]) => a === id || b === id);
+  const islands = [...state.plots.values()];
+  const shapeWith = (s: Spot): number => {
+    const lefts = [...islands, s].map((p) => across(state, p));
+    const [r0, r1] = range([...islands, s].map((p) => p.row));
+    const caps = Array.from({ length: r1 - r0 + 1 }, (_, i) => state.rows.get(r0 + i)?.cap ?? 1 + SPARE);
+    return shapeOf(Math.max(...lefts) - Math.min(...lefts) + 1, caps);
+  };
   const spot = cheapest(openSpots(state), (s) => {
     const p = { y: s.row, x: across(state, s) };
     // A row of outside services has no room behind it for a domain to grow into.
@@ -216,6 +223,8 @@ function addIsland(state: State, id: string, flows: Flow[]): void {
       flowCost(new Map([...at, [id, p]]), mine) +
       (s.edge ? COST.newEdge : 0) +
       (cramped ? COST.newEdge : 0) +
+      // Nothing pulls at a domain without links, so it goes where it helps the map fit the screen.
+      (mine.length ? 0 : islands.length * misfit(shapeWith(s), target)) +
       COST.spread * (Math.abs(p.x - mx) + Math.abs(p.y - my))
     );
   });
@@ -264,23 +273,39 @@ function flowCost(at: ReadonlyMap<string, Point>, flows: Flow[]): number {
   return sum;
 }
 
+/** Width ÷ height in the picture of rows with these depths, the widest holding `widest` islands. */
+function shapeOf(widest: number, caps: number[]): number {
+  const depth = caps.reduce((sum, cap) => sum + depthOf(cap) + STREET_Z, 0) * LANE;
+  return (widest * PITCH * LANE) / (depth * 0.65 + caps.length * DROP * 0.75);
+}
+
+const misfit = (shape: number, target: number) => FIT * Math.log(shape / target) ** 2;
+
 function placeAll(state: State, nodes: Node[], flows: Flow[], target: number): void {
   state.rows.clear();
   if (!nodes.length) return void state.rows.set(0, { cap: 1 + SPARE, shift: 0 });
-  const layers = layersOf(nodes, flows);
-  const plans = Array.from({ length: WIDEST }, (_, i) => i + 1).flatMap((width) => [
+  const size = new Map(nodes.map((n) => [n.id, n.items.length]));
+  const linked = new Set(flows.flat());
+  const loose = nodes.filter(({ id }) => !linked.has(id)).length;
+  // A row is as deep as its biggest domain, so those that may stand anywhere stand with others of their size.
+  const layers = layersOf(nodes, flows).map((layer) => [
+    ...layer.filter((id) => linked.has(id)),
+    ...layer.filter((id) => !linked.has(id)).sort((a, b) => size.get(b)! - size.get(a)!),
+  ]);
+  // Long rows make for long bridges, which matters little where few are.
+  const most = loose > nodes.length / 2 ? WIDEST + 3 : WIDEST;
+  const plans = Array.from({ length: most }, (_, i) => i + 1).flatMap((width) => [
     arrange(pack(layers, width, false), flows),
     arrange(pack(layers, width, true), flows),
   ]);
-  const size = new Map(nodes.map((n) => [n.id, n.items.length]));
   const capOf = (row: string[]) =>
     row.every(isOutside) ? 1 : Math.min(MAX_CAP, Math.max(1, ...row.map((id) => Math.ceil(size.get(id)! / COLS))) + SPARE);
 
   const { rows, at } = cheapest(plans, ({ rows, at }) => {
     const widest = Math.max(...rows.map((r) => r.length));
-    const depth = rows.reduce((sum, row) => sum + depthOf(capOf(row)) + STREET_Z, 0) * LANE;
-    const shape = (widest * PITCH * LANE) / (depth * 0.65 + rows.length * DROP * 0.75);
-    return flowCost(at, flows) * (1 + FIT * Math.log(shape / target) ** 2) + 0.8 * rows.length * widest;
+    const off = misfit(shapeOf(widest, rows.map(capOf)), target);
+    // Domains without links count for the fit too, or a map of them would become one long column.
+    return flowCost(at, flows) * (1 + off) + loose * off + 0.8 * rows.length * widest;
   });
   rows.forEach((row, y) => state.rows.set(y, { cap: capOf(row), shift: at.get(row[0]!)!.x % 1 ? 1 : 0 }));
   // Colors are handed out in file order, so the first eight domains never share one.

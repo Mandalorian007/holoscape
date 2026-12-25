@@ -81,6 +81,28 @@ test.each([[2.2, 1.6, 3], [0.8, 0.6, 1.1]])('a big map made for a screen of shap
   expect(aspect).toBeLessThan(most);
 });
 
+describe.each([[2.2, 1.3, 3.4], [0.8, 0.5, 1.3]])('domains without links on a screen of shape %d', (shape, least, most) => {
+  const domains = Array.from({ length: 13 }, (_, i) => {
+    const id = `d${i}`;
+    return { id, items: Array.from({ length: 1 + (i % 4) * 2 }, (_, n) => ({ key: `${id}.p${n}`, domain: id, id: `p${n}`, kind: 'rules' as const, paths: [] })) };
+  });
+  const atlas = (n: number): Atlas => ({ domains: domains.slice(0, n), outside: [], links: [] });
+
+  test('fill it, laid out at once', () => {
+    const { aspect } = metrics(atlas(13), layout(atlas(13), undefined, shape).lock);
+    expect(aspect).toBeGreaterThan(least);
+    expect(aspect).toBeLessThan(most);
+  });
+
+  test('fill it, added one by one', () => {
+    let lock: Lock | undefined;
+    for (let n = 1; n <= 13; n++) ({ lock } = layout(atlas(n), lock, shape));
+    const { aspect } = metrics(atlas(13), lock!);
+    expect(aspect).toBeGreaterThan(least);
+    expect(aspect).toBeLessThan(most);
+  });
+});
+
 describe('damaged locks', () => {
   const atlas = load('food-delivery');
   const good = layout(atlas).lock;

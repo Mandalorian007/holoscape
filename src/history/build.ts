@@ -5,8 +5,8 @@ import type { Replay } from '../replay/types.ts';
 import { MANIFEST, assemble, type Report } from './assemble.ts';
 import { usesIn } from './evidence.ts';
 import { readBlobs, readHistory, type Commit } from './history.ts';
-import type { Source, Tree } from './imports.ts';
-import { definition, isCode, ownerOf, rulesOf } from './paths.ts';
+import { foldersOf, type Source, type Tree } from './imports.ts';
+import { definition, isCode, isTest, ownerOf, rulesOf } from './paths.ts';
 
 /** Everything the repo has to say, read once. */
 export interface Past {
@@ -106,9 +106,8 @@ function unseen({ today }: Past, text: string): Built['unseen'] {
   const rules = rulesOf(atlas.domains.flatMap((d) => d.items));
   const files = [...today.values()];
   const manifests = files.filter((f) => MANIFEST.test(f.path));
-  const tree: Tree = { get: (path) => today.get(path), manifests: () => manifests };
-  // What a test uses says little about how the system hangs together.
-  const real = files.filter((f) => isCode(f.path) && !/(^|\/)(tests?|e2e|__tests__|harness)\/|\.(test|spec)\./.test(f.path));
+  const tree: Tree = { get: (path) => today.get(path), folder: foldersOf(() => today.keys()), manifests: () => manifests };
+  const real = files.filter((f) => isCode(f.path) && !isTest(f.path) && !/(^|\/)harness\//.test(f.path));
   const drawn = new Set(atlas.links.map((l) => `${l.from} ${l.to}`));
   const uses = new Map<string, number>();
   for (const { from, to } of usesIn(tree, real)) {

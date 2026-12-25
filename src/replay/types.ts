@@ -88,6 +88,8 @@ export interface About {
   to: string;
   steps: number;
   domains: number;
+  /** Which way of drawing made it. A map that grows is drawn again when there is a newer one. */
+  drawn?: number;
   /** Set when its map grows with the work. */
   grows?: {
     /** Claude model that names and groups it. Without one, it goes by folders alone. */

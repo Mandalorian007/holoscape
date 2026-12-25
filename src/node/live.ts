@@ -6,6 +6,7 @@ import { Worker } from 'node:worker_threads';
 import type { Live, Places } from '../live/types.ts';
 import { filmOf } from '../replay/film.ts';
 import type { About, Replay } from '../replay/types.ts';
+import { DRAWN } from './grow.ts';
 import { defaultHome, type AddOptions } from './library.ts';
 import { watchRepo, type WatchedMap, type Watcher } from './watch.ts';
 
@@ -92,7 +93,7 @@ export function followRepo(where: string, options: FollowOptions): Follower {
       const about = JSON.parse(readFileSync(at('about.json'), 'utf8')) as About;
       const [wide, tall] = ['replay.json', 'tall.json'].map((file) => JSON.parse(readFileSync(at(file), 'utf8')) as Replay) as [Replay, Replay];
       const tip = wide.steps.findLast((s) => !s.tidy)?.hash ?? '';
-      map = { atlas: readFileSync(at(`${name}.atlas`), 'utf8'), grows: !!about.grows, places: placesOf(wide, tall), about, tip };
+      map = { atlas: readFileSync(at(`${name}.atlas`), 'utf8'), grows: !!about.grows, places: placesOf(wide, tall, about.drawn), about, tip };
       changed = mtimeMs;
     } catch {} // Not in the library yet, or on its way there.
     return map;
@@ -110,7 +111,7 @@ export function followRepo(where: string, options: FollowOptions): Follower {
     const known = mapNow();
     if (known) isNew = false;
     const now = Date.now();
-    const behind = !known || !live.main.hash.startsWith(known.tip);
+    const behind = !known || (known.about.grows && known.about.drawn !== DRAWN) || !live.main.hash.startsWith(known.tip);
     const edited = lastEdit(live);
     const calm = now - edited > STILL || now - live.main.at > LONG;
     const next = known?.about.grows?.next;
@@ -149,9 +150,11 @@ export function lastEdit({ lanes }: Pick<Live, 'lanes'>): number {
   return last;
 }
 
-function placesOf(wide: Replay, tall: Replay): Places {
+function placesOf(wide: Replay, tall: Replay, drawn?: number): Places {
   const orders = wide.steps.flatMap((s) => (s.tidy ? [JSON.stringify([s.date, s.tidy.renamed])] : []));
-  const id = (n: number) => (n ? createHash('sha256').update(orders.slice(0, n).join()).digest('hex').slice(0, 12) : 'start');
+  // The same order drawn another way has other places.
+  const way = drawn === DRAWN ? '' : `-${drawn ?? 1}`;
+  const id = (n: number) => (n ? createHash('sha256').update(orders.slice(0, n).join()).digest('hex').slice(0, 12) : 'start') + way;
   // What is gone needs no place.
   const lock = ({ lock }: Replay) => ({ ...lock, gone: { plots: {}, items: {}, routes: {} } });
   const n = orders.length;

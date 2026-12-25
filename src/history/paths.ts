@@ -44,6 +44,9 @@ export function definition(text: string, symbol: string): string[] | undefined {
   return text.slice(start.index, end + 1).split('\n').map((l) => l.trim()).filter(Boolean);
 }
 
+/** What a test uses says little about how the system hangs together. */
+export const isTest = (path: string): boolean => /(^|\/)(tests?|e2e|__tests__)\/|\.(test|spec)\.|_test\.(go|py)$/.test(path);
+
 /** Whether people would call the file code, rather than a document, a setting or a picture. */
 export const isCode = (path: string): boolean =>
   /\.([cm]?[jt]sx?|vue|svelte|astro|css|scss|less|html|py|rs|go|java|kt|swift|m|mm|c|h|cc|cpp|hpp|ino|cs|rb|php|lua|gd|dart|ex|exs|zig|sql|sh|zsh|glsl|wgsl|vert|frag)$/.test(path) &&

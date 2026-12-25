@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import type { Live } from '../live/types.ts';
@@ -72,6 +72,30 @@ test('a map that Claude named keeps growing with names, and one that is gone sta
   await history(3);
   expect([about().grows, domains(), asked()]).toEqual([{}, ['pay', 'shop'], 1]);
 }, 60_000);
+
+test('a map drawn by an older version is drawn again once, at the same commit', async () => {
+  const { repo, home, commit, put, clean } = shop();
+  onTestFinished(clean);
+  await addRepo(repo, { home, ai: false });
+  const file = join(home, 'shop/about.json');
+  const { drawn, ...older } = JSON.parse(readFileSync(file, 'utf8')) as { drawn: number };
+  writeFileSync(file, JSON.stringify(older));
+  const ids = new Set<string>();
+  let histories = 0;
+  const follower = followRepo(repo, { home, onChange: (l) => l.places && ids.add(l.places.id), onHistory: () => histories++, onError: (e) => { throw e; } });
+  onTestFinished(() => follower.close());
+  const until = async (what: () => boolean) => {
+    for (let i = 0; i < 300 && !what(); i++) await new Promise((done) => setTimeout(done, 50));
+    expect(what()).toBe(true);
+  };
+  await until(() => histories === 1 && ids.has('start'));
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ drawn, grows: {} });
+  // Whoever watches hears that the places are others.
+  expect([...ids]).toEqual(['start-1', 'start']);
+  put('src/pay/more.ts', 'export {};\n');
+  commit(0, 'More');
+  await until(() => histories === 2);
+}, 30_000);
 
 test('the last edit is found among any number of files', () => {
   const files = Array.from({ length: 300_000 }, (_, at) => ({ at }));

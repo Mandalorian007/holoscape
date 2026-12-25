@@ -10,6 +10,9 @@ import type { About } from '../replay/types.ts';
 import { put } from './files.ts';
 import { namer, type Naming } from './names.ts';
 
+/** Goes up when the same history would give a better map, so that maps in a library are drawn again. */
+export const DRAWN = 2;
+
 export interface GrowRepoOptions {
   home: string;
   name: string;
@@ -106,6 +109,7 @@ export async function growRepo(repo: string, { home, name, model, until, say = (
     to: past.commits.at(-1)!.date,
     steps: past.commits.length,
     domains: wide.replay.atlas.domains.length,
+    drawn: DRAWN,
     grows: { ...(model !== undefined && { model }), ...(grown.next && { next: grown.next }) },
   };
   const note = 'This map writes itself, so changes made here are lost. To keep it by hand, copy it to holoscape.atlas in the repo.';

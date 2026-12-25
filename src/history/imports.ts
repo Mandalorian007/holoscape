@@ -8,7 +8,9 @@ export interface Source {
 
 export interface Tree {
   get(path: string): Source | undefined;
-  /** Every package.json, tsconfig and Cargo.toml, which say what names like `@shop/ui` stand for. */
+  /** The files right inside a folder. */
+  folder(path: string): string[];
+  /** Every package.json, tsconfig, Cargo.toml and go.mod, which say what names like `@shop/ui` stand for. */
   manifests: () => Source[];
 }
 
@@ -19,12 +21,13 @@ export interface Import {
   onward: boolean;
 }
 
-type Language = 'js' | 'rust' | 'python' | 'c';
+type Language = 'js' | 'rust' | 'python' | 'go' | 'c';
 
 const LANGUAGES: [RegExp, Language][] = [
   [/\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/, 'js'],
   [/\.rs$/, 'rust'],
   [/\.pyi?$/, 'python'],
+  [/\.go$/, 'go'],
   [/\.(?:c|h|cc|cpp|cxx|hpp|hh|ino)$/, 'c'],
 ];
 
@@ -47,6 +50,14 @@ export function importsOf(language: Language | undefined, text: string): Import[
         ...all(/^\s*from\s+(\.*[\w.]*)\s+import\s+(\([^)]*\)|[^\n#]+)/gm).map((m) => plain(m[1]!, m[2])),
         ...all(/^\s*import\s+([^\n#]+)/gm).flatMap((m) => m[1]!.split(',').map((part) => plain(part.trim().split(/\s/)[0]!))),
       ];
+    case 'go':
+      return all(/^import\s*(?:\(([^)]*)\)|([^\n]+))/gm).flatMap(([, block, line]) =>
+        [...(block ?? line!).matchAll(/^\s*(?:([\w.]+)\s+)?"([^"\n]+)"/gm)].map(([, alias, path = '']) => {
+          const name = alias ?? path.replace(/\/v\d+$/, '').split('/').at(-1)!;
+          const used = /^\w+$/.test(name) ? all(new RegExp(`\\b${name}\\.([A-Z]\\w*)`, 'g')).map((m) => m[1]!) : [];
+          return plain(path, [...new Set(used)].join(','));
+        }),
+      );
     case 'c':
       return all(/^\s*#\s*include\s*["<]([^">\n]+)[">]/gm).map((m) => plain(m[1]!));
     default:
@@ -198,6 +209,27 @@ function resolvePython(tree: Tree, from: string, { path, names }: Import): strin
 
 const ancestors = (dir: string): string[] => (dir === '.' || dir === '/' ? [] : [posix.dirname(dir), ...ancestors(posix.dirname(dir))]);
 
+/** Go imports a whole folder, so the files that define what is used from it count. */
+function resolveGo(tree: Tree, from: string, { path, names }: Import): string[] {
+  const modules = tree.manifests().flatMap((m) => {
+    const name = m.path.endsWith('go.mod') && /^\s*module\s+"?([^\s"]+)/m.exec(m.text)?.[1];
+    if (!name || (path !== name && !path.startsWith(`${name}/`))) return [];
+    const dir = posix.dirname(m.path);
+    return [{ dir, to: posix.join(dir, path.slice(name.length + 1)), around: dir === '.' || from.startsWith(`${dir}/`) }];
+  });
+  // Its own module comes before another of the same name, such as one made for a test.
+  modules.sort((a, b) => Number(b.around) - Number(a.around) || b.dir.length - a.dir.length);
+  for (const { to } of modules) {
+    const files = tree.folder(to).filter((p) => p.endsWith('.go') && !p.endsWith('_test.go')).sort();
+    if (!files.length) continue;
+    const any = names.replaceAll(',', '|');
+    const defines = new RegExp(`^(?:(?:func|type|var|const)\\s+|\\t)(?:${any})\\b`, 'm');
+    const found = any ? files.filter((p) => defines.test(tree.get(p)?.text ?? '')) : [];
+    return found.length ? found : [files.find((p) => posix.basename(p, '.go') === posix.basename(to)) ?? files[0]!];
+  }
+  return [];
+}
+
 function resolveC(tree: Tree, from: string, path: string): string | undefined {
   const here = posix.dirname(from);
   return [here, ...ancestors(here)].flatMap((dir) => ['', 'include', 'src', 'lib'].map((sub) => posix.join(dir, sub, path))).find((p) => tree.get(p));
@@ -207,6 +239,7 @@ function resolveC(tree: Tree, from: string, path: string): string | undefined {
 export function reach(tree: Tree, from: string, what: Import, factsOf: (source: Source) => { imports: Import[] }, depth = 3): string[] {
   const language = languageOf(from);
   if (language === 'python') return resolvePython(tree, from, what);
+  if (language === 'go') return resolveGo(tree, from, what);
   const found = language === 'rust' ? resolveRust(tree, from, what.path) : language === 'c' ? resolveC(tree, from, what.path) : resolveJs(tree, from, what.path);
   if (!found) return [];
   const source = tree.get(found)!;
@@ -225,4 +258,21 @@ export function reach(tree: Tree, from: string, what: Import, factsOf: (source: 
       );
     }),
   ];
+}
+
+/** Lists folders, sorting the paths only once and only if someone asks. */
+export function foldersOf(paths: () => Iterable<string>): Tree['folder'] {
+  let folders: Map<string, string[]> | undefined;
+  return (path) => {
+    if (!folders) {
+      folders = new Map();
+      for (const p of paths()) {
+        const dir = posix.dirname(p);
+        const there = folders.get(dir);
+        if (there) there.push(p);
+        else folders.set(dir, [p]);
+      }
+    }
+    return folders.get(path) ?? [];
+  };
 }

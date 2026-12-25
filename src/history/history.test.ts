@@ -340,6 +340,7 @@ describe('languages', () => {
     ['a name from tsconfig', { 'a/x.ts': "import { go } from '#b/go';", 'tsconfig.json': '{"compilerOptions":{"paths":{"#b/*":["./b/*"]}}}', 'b/go.ts': 'export const go = 1;' }],
     ['an index file in between', { 'a/x.ts': "import { go } from '../all/index.ts';", 'all/index.ts': "export { go } from '../b/go.ts';", 'b/go.ts': 'export const go = 1;' }],
     ['Rust', { 'a/Cargo.toml': '[package]\nname = "a"', 'a/src/lib.rs': 'use std::fmt;\nuse my_b::{deep::Thing, other};', 'b/Cargo.toml': '[package]\nname = "my-b"', 'b/src/lib.rs': 'pub mod deep;', 'b/src/deep.rs': 'pub struct Thing;' }],
+    ['Go', { 'go.mod': 'module example.com/shop\n', 'a/x.go': 'package a\n\nimport (\n\t"fmt"\n\ttools "example.com/shop/b"\n)\n\nfunc X() { fmt.Println(tools.Go()) }\n', 'b/a_test.go': 'package b\n', 'b/go.go': 'package b\n\nfunc Go() int { return 1 }\n' }],
     ['Python', { 'a/x.py': 'from b.tools import go\n', 'b/tools.py': 'def go(): pass\n' }],
     ['C', { 'a/x.c': '#include "b/tools.h"\n', 'b/tools.h': 'void go(void);\n' }],
   ])('a use is seen through %s', (_, files) => {

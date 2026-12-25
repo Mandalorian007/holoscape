@@ -2,6 +2,13 @@
 
 Before 1.0, a change that breaks callers raises the middle number.
 
+## 0.2.2
+
+- Maps use the screen. Domains without links between them used to stand in one long column, tiny and with their names on top of each other. Now they fill the width of a wide screen or the height of a phone, also when they come one by one.
+- Go: imports show up as bridges, found through `go.mod`.
+- Tests in Go and Python files (`_test.go`, `_test.py`) no longer count as uses between parts.
+- Maps in your library that grow by themselves are drawn again once when you next follow them, for example by opening their live view, so things on them move this one time. Maps you wrote keep their places. For a map that Claude names, saved answers are used again. Go and Python projects may be asked about again, because their links changed.
+
 ## 0.2.1
 
 - **Security:** the live view and `holoscape add` no longer read files through links that lead out of the repo, into `.git` or to an `.env*` file. Before, a repo with such a link could have its target read: for its number of lines, for the parts it defines, or as the map if `holoscape.atlas` was the link. Links within the repo still work.
